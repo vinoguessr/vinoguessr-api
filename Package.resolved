@@ -1,5 +1,5 @@
 {
-  "originHash" : "939a7f3a8cc80dd31c744998fda164f5628e989fb9dcc3aa78c412427fde8158",
+  "originHash" : "04b273a64e2015d29616f2355a8e8ae769fc6ea87933884700bb35c5c3d30055",
   "pins" : [
     {
       "identity" : "async-http-client",
@@ -470,15 +470,6 @@
       }
     },
     {
-      "identity" : "swift-distance",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swift-atoms/swift-distance.git",
-      "state" : {
-        "branch" : "main",
-        "revision" : "e8419baec7ab6d53e542940a81deb3d8f2dfee09"
-      }
-    },
-    {
       "identity" : "swift-distributed-tracing",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-distributed-tracing.git",
@@ -610,7 +601,7 @@
       "location" : "https://github.com/swift-atoms/swift-interval.git",
       "state" : {
         "branch" : "main",
-        "revision" : "afd7207a2a951e6c57f840fa6a1b4f581b95e310"
+        "revision" : "87905fe3cdfaa3ee59921013d9bca3c282a63864"
       }
     },
     {
@@ -862,7 +853,7 @@
       "location" : "https://github.com/swift-atoms/swift-ordinal.git",
       "state" : {
         "branch" : "main",
-        "revision" : "0d14d08601c9e78f130f1e9a80fa75b057670532"
+        "revision" : "167bfb917a9a9f1134151f4b6c3bc6d00dd773fd"
       }
     },
     {
