@@ -71,5 +71,13 @@ jobs:
         with:
           context: .
           push: false
+          load: true
+          tags: vinoguessr-api:test
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: Verify the release image can export the same contract
+        run: |
+          docker run --rm vinoguessr-api:test --openapi > /tmp/image-openapi.json
+          python3 scripts/check-api-operation-coverage.py /tmp/image-openapi.json
+          python3 scripts/validate-openapi.py /tmp/image-openapi.json
+          python3 scripts/check-openapi-artifact.py /tmp/image-openapi.json public/documents/openapi.json
