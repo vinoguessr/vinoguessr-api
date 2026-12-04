@@ -1,10 +1,11 @@
 import Foundation
-import PostgreSQL
-import SQL
-import SQL_Foundation_Integration
-import SQL_Macros
 
-@Table("users")
-struct User: Codable, Identifiable, Hashable {
+struct User: Codable, Identifiable, Hashable, Sendable {
   var id: UUID
+
+  enum CodingKeys: String, CodingKey {
+    case id
+  }
 }
+
+extension User: DatabaseRecord { static let table = "users" }

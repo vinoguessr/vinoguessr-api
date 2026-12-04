@@ -1,6 +1,9 @@
 .build
+**/.build
 .git
 .swiftpm
+**/.swiftpm
+Migration/GarudaProbe
 .devContainer
 Packages
 *.xcodeproj

@@ -89,6 +89,24 @@ days old.
    was published) in the action together. The Atlas workflow runs on the pull
    request and installs the new version.
 
+## OpenAPI contract
+
+Hand-owned Swift DTOs, typed Garuda routes, and explicit Swift schema metadata define the API contract. The server no longer uses Swift OpenAPI Generator. Generate the published JSON without service connections or configured secrets:
+
+```sh
+swift run --force-resolved-versions App --openapi > public/documents/openapi.json
+python3 scripts/validate-openapi.py public/documents/openapi.json
+python3 scripts/check-api-operation-coverage.py public/documents/openapi.json
+```
+
+Commit the generated artifact with contract changes. CI regenerates it and requires a semantic JSON match. `Migration/api-contract-baseline.json` freezes the previous 42-operation contract for migration coverage; it is not a specification source. Swagger remains at `/documents`; the specification is now at `/documents/openapi.json` instead of `/documents/openapi.yml`.
+
+Garuda 2.2.0 is pinned with its resolved dependencies. The API runs with `shards = 0`, two serving threads by default (`--threads`), and eight connections per PostgreSQL and Valkey pool (`POSTGRES_MAX_CONNECTIONS`, `VALKEY_MAX_CONNECTIONS`). Cloud Run scales instances. Security state and rate limits remain in Valkey across those instances. Atlas owns migrations and PostgreSQL remains the business source of truth.
+
+The image uses glibc and the matching official Swift runtime image. A real static-musl build of the pinned Vega dependency fails on libc imports; this image does not use the Static Linux SDK. TLS terminates at the existing edge, while production PostgreSQL and Valkey connections require verified TLS.
+
+The migration preserves existing paths, payloads, singleton JWT audiences, key material, and base64 email challenges. Rate-limit failures consistently return 429. `/me.userProfile` remains explicitly null before profile creation; the generated schema now describes that nullability. See [ADR-0007](https://github.com/vinoguessr/vinoguessr-docs/blob/main/docs/adr/0007-garuda-api.md).
+
 ## Run on Local
 
 - Postgres
@@ -139,18 +157,18 @@ serves only `public/` (the OpenAPI documents at `/documents`): production's rely
 
 `PasskeyInputValidation` checks credential ID consistency, complete CBOR items with unique map keys, authenticator flags, and the original signed client JSON. Unknown client JSON fields remain supported and signed bytes are never reserialized before signature verification. Cross-origin ceremonies are not supported. CBOR remains a direct production dependency because the application now uses its decoder for these checks.
 
-`PasskeyRequestMiddleware` limits the registration and authentication request bodies to 256 KiB before generated JSON decoding. It counts actual streamed bytes, including requests without a declared length. Oversized requests return `413` with `payload_too_large`; malformed request JSON returns `400` with `invalid_request`. The limit does not apply to other API operations.
+`PasskeyBody` limits the registration and authentication request bodies to 256 KiB before DTO decoding. It counts actual streamed bytes, including requests without a declared length. Oversized requests return `413` with `payload_too_large`; malformed request JSON returns `400` with `invalid_request`. The limit does not apply to other API operations.
 
 Sign-in is usernameless: the API issues authentication options without `allowCredentials`. The assertion's required `userHandle` must identify the stored credential owner. Existing native clients register the 16 UUID bytes as `user.id`; the web playground registers the UTF-8 UUID string. Both formats are accepted only when they identify the same owner, with case-insensitive standard UUID text. This follows [WebAuthn section 7.2, step 6](https://www.w3.org/TR/webauthn-3/#sctn-verifying-assertion). Client requests that omit the handle are rejected. The HTTP test uses the default live verifier, fresh server challenges, PostgreSQL and Valkey, and covers registration, signed sign-in, signature rejection, consumed-challenge replay, and handle binding for both current client encodings.
 
 The comparison with Sauna preserves VinoGuessr's existing supported algorithms and optional user-verification policy. The authenticator backup flags must be coherent, but VinoGuessr does not use backup state in business policy or store a backup-history invariant. No schema was added for it. See [WebAuthn section 7.2, steps 18 and 19](https://www.w3.org/TR/webauthn-3/#sctn-verifying-assertion).
 
-These tests use synthetic credentials. They do not verify browser UI, physical authenticators, certificate attestation, or client compatibility with the required handle. The existing manual Passkey test remains skipped. The middleware checks duplicate decoded property names in the original outer request JSON before OpenAPI conversion. The verifier separately checks the embedded signed `clientDataJSON`.
+These tests use synthetic credentials. They do not verify browser UI, physical authenticators, certificate attestation, or client compatibility with the required handle. The existing manual Passkey test remains skipped. The bounded streaming reader checks duplicate decoded property names in the original outer request JSON before DTO decoding. The verifier separately checks the embedded signed `clientDataJSON`.
 
 <!-- vinoguessr-foundation -->
 ## Scope
 
-Business API for users, events, questions, answers, scores, and images, with Apple Wallet event passes in progress. Built with Swift 6 / Hummingbird / PostgreSQL / PostgresNIO / Valkey / Atlas / OpenAPI / Swift OpenAPI Generator.
+Business API for users, events, questions, answers, scores, and images, with Apple Wallet event passes in progress. Built with Swift 6 / Garuda / GarudaPostgres / PostgreSQL / GarudaRedis / Valkey / Atlas / code-first OpenAPI.
 
 ## Architecture
 

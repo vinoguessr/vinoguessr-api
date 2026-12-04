@@ -1,8 +1,7 @@
-import Algorithms
 import Foundation
 
 func normalizeEmail(_ email: String) -> String {
-  email.trimming(while: \.isWhitespace).lowercased()
+  email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
 }
 
 func validatedEmail(_ email: String) -> String? {

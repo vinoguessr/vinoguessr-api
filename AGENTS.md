@@ -10,7 +10,7 @@ Write code, documentation, commit messages, labels, and PR titles in English. PR
 
 VinoGuessr is a service for blind wine tasting: people create events, set questions, answer them, get scored, and build a season rating. The VinoGuessr API and PostgreSQL are the source of truth for business data such as users, events, questions, answers, and scores. External services are never the source of truth.
 
-API: Swift 6 / Hummingbird / PostgreSQL / PostgresNIO / Valkey / Atlas / OpenAPI. Apple: SwiftUI, iOS and iPadOS 27.0 or later; macOS and visionOS are deferred (ADR-0006 in `vinoguessr-docs`). Web: Swift / Hummingbird. Infrastructure: Terraform / Google Cloud Run / Cloudflare (DNS, Images, Email) / Docker / OpenTelemetry. Target the latest stable OS and browser releases and do not add unnecessary backward-compatibility branches.
+API: Swift 6 / Garuda / GarudaPostgres / PostgreSQL / GarudaRedis / Valkey / Atlas / code-first OpenAPI. Apple: SwiftUI, iOS and iPadOS 27.0 or later; macOS and visionOS are deferred (ADR-0006 in `vinoguessr-docs`). Web: Swift / Hummingbird. Infrastructure: Terraform / Google Cloud Run / Cloudflare (DNS, Images, Email) / Docker / OpenTelemetry. Target the latest stable OS and browser releases and do not add unnecessary backward-compatibility branches.
 
 Sign-in uses passkeys (WebAuthn) and email one-time codes. Sessions use tokens issued by the API; never trust a user ID or event participation state sent by a client. Images are served through Cloudflare Images, and event tickets are Apple Wallet passes.
 
@@ -26,7 +26,9 @@ If parallel agents are unavailable, record that constraint and do not merge unti
 
 ## Coding and testing
 
-Respect the existing structure and keep changes small and scoped to one Issue. Enable Swift 6 concurrency checking and avoid unjustified `@unchecked Sendable` or swallowed errors. Define public APIs in OpenAPI first and never hand-edit generated code. Database changes come with a versioned, forward-only Atlas migration and integration tests.
+Respect the existing structure and keep changes small and scoped to one Issue. Enable Swift 6 concurrency checking and avoid unjustified `@unchecked Sendable` or swallowed errors. For vinoguessr-api, define public contracts in hand-owned Swift DTOs and Garuda routes, generate OpenAPI from those definitions, and validate the exported contract in CI (ADR-0007 in vinoguessr-docs). Other services define public APIs in OpenAPI first. Never hand-edit generated code. Database changes come with a versioned, forward-only Atlas migration and integration tests.
+
+Garuda API policy source: `vinoguessr/.github@edc63de1ef5bf8c22ba6d0469ae3b296a2aab249`.
 
 For the API run `swift build` / `swift test` with integration tests against PostgreSQL and Valkey, and verify Atlas migrations. For the web run `swift build` / `swift test`. For Apple run `xcodebuild` build/test with the target Xcode on an iOS Simulator, not `swift test` on the macOS host, and check required flows in the Simulator. For Terraform run `fmt` / `init -backend=false` / `validate`. A foundation PR without code runs structural checks only and must not be recorded as app-verified.
 
@@ -90,7 +92,7 @@ This GitHub review is in addition to the independent Review Agent running in par
 
 Shared rules source: `vinoguessr/.github@13fb97569cc4d4323a439db52f55ce962e63c12f`.
 
-Business API for users, events, questions, answers, scores, and images, with Apple Wallet event passes in progress. Built with Swift 6 / Hummingbird / PostgreSQL / PostgresNIO / Valkey / Atlas / OpenAPI / Swift OpenAPI Generator.
+Business API for users, events, questions, answers, scores, and images, with Apple Wallet event passes in progress. Built with Swift 6 / Garuda / GarudaPostgres / PostgreSQL / GarudaRedis / Valkey / Atlas / code-first OpenAPI.
 
 PostgreSQL is the source of truth for business data. Valkey is limited to passkey challenges, one-time codes, rate limits, and caches. A Security Review Agent is required for changes to authentication, personal data, event participation authorization, scoring, or Apple Wallet pass signing. Building container images, applying Atlas migrations, and rolling out to Cloud Run run in this repository's GitHub Actions.
 

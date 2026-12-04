@@ -1,1088 +1,35 @@
-import Cardinal
 import Currency
 import Foundation
-import Hummingbird
-import ISO_9075_Call_Level_Interface
-import ISO_9075_Foundation
-import Logging
-import PostgreSQL
-import SQL
-import SQL_Foundation_Integration
-import UUIDV7
-import Valkey
+import Garuda
+import GarudaPostgres
+import GarudaRedis
 
 private struct EventSnapshot {
   var event: EventRecord
   var revision: EventRevisionRecord
   var regionScoreRules: [EventRegionScoreRuleRecord]
 }
-
 private struct EventQuestionSnapshot {
   var question: EventQuestionRecord
   var revision: EventQuestionRevisionRecord
 }
 
-private enum EventRegistrationError: Error {
-  case canceledParticipant
-}
-
-private enum EventRevisionMutationError: Error {
-  case alreadyExists
-  case missingExistingRevision
-}
-
-extension API {
-  func getEvents(
-    _ input: Operations.GetEvents.Input
-  ) async throws -> Operations.GetEvents.Output {
-    guard let userID = UserTokenContext.currentUserID else {
-      return .unauthorized
-    }
-
-    do {
-      let events = try await latestEventsVisible(to: userID)
-      var eventSchemas: [Components.Schemas.Event] = []
-      for event in events {
-        eventSchemas.append(await makeEvent(event))
-      }
-      return .ok(.init(body: .json(eventSchemas)))
-    } catch {
-      logEventDatabaseError(
-        "event.list_failed",
-        "Failed to fetch events",
-        userID: userID,
-        error: error
-      )
-      return .badRequest
-    }
-  }
-
-  func getUserOrganizedEvents(
-    _ input: Operations.GetUserOrganizedEvents.Input
-  ) async throws -> Operations.GetUserOrganizedEvents.Output {
-    guard let requesterUserID = UserTokenContext.currentUserID else {
-      return .unauthorized
-    }
-    guard let userID = UUID(uuidString: input.path.userId) else {
-      return .badRequest
-    }
-
-    do {
-      let events = try await latestUserOrganizedEvents(
-        userID: userID,
-        requesterUserID: requesterUserID
-      )
-      var eventSchemas: [Components.Schemas.Event] = []
-      for event in events {
-        eventSchemas.append(await makeEvent(event))
-      }
-      return .ok(.init(body: .json(eventSchemas)))
-    } catch {
-      logEventDatabaseError(
-        "event.user_organized_list_failed",
-        "Failed to fetch user organized events",
-        userID: requesterUserID,
-        error: error
-      )
-      return .badRequest
-    }
-  }
-
-  func getUserParticipatingEvents(
-    _ input: Operations.GetUserParticipatingEvents.Input
-  ) async throws -> Operations.GetUserParticipatingEvents.Output {
-    guard let requesterUserID = UserTokenContext.currentUserID else {
-      return .unauthorized
-    }
-    guard let userID = UUID(uuidString: input.path.userId) else {
-      return .badRequest
-    }
-
-    do {
-      let events = try await latestUserParticipatingEvents(
-        userID: userID,
-        requesterUserID: requesterUserID
-      )
-      var eventSchemas: [Components.Schemas.Event] = []
-      for event in events {
-        eventSchemas.append(await makeEvent(event))
-      }
-      return .ok(.init(body: .json(eventSchemas)))
-    } catch {
-      logEventDatabaseError(
-        "event.user_participating_list_failed",
-        "Failed to fetch user participating events",
-        userID: requesterUserID,
-        error: error
-      )
-      return .badRequest
-    }
-  }
-
-  func createEvent(
-    _ input: Operations.CreateEvent.Input
-  ) async throws -> Operations.CreateEvent.Output {
-    guard let userID = UserTokenContext.currentUserID else {
-      return .unauthorized
-    }
-    guard case .json(let body) = input.body else {
-      return .badRequest
-    }
-    let eventID = UUID(uuidString: UUID.uuidV7String())!
-    guard let revision = eventRevisionRecord(from: body, eventID: eventID) else {
-      return .badRequest
-    }
-    guard let regionScoreRules = eventRegionScoreRuleRecords(from: body, eventID: eventID) else {
-      return .badRequest
-    }
-    let event = EventRecord(id: eventID, organizerUserID: userID, createdAt: Date())
-
-    do {
-      if let imageID = revision.imageID {
-        guard try await ownedImageExists(imageID: imageID, userID: userID) else {
-          return .badRequest
-        }
-      }
-      try await database.write { (db) throws(ISO_9075.Error) in
-        try EventRecord.insert { event }.execute(db)
-        try EventRevisionRecord.insert { revision }.execute(db)
-        if !regionScoreRules.isEmpty {
-          try EventRegionScoreRuleRecord.insert { regionScoreRules }.execute(db)
-        }
-      }
-      return .ok(
-        .init(
-          body: .json(
-            await makeEvent(
-              EventSnapshot(event: event, revision: revision, regionScoreRules: regionScoreRules)
-            )
-          )
-        )
-      )
-    } catch {
-      logEventDatabaseError(
-        "event.create_failed",
-        "Failed to create event",
-        userID: userID,
-        error: error
-      )
-      return .badRequest
-    }
-  }
-
-  func getEvent(
-    _ input: Operations.GetEvent.Input
-  ) async throws -> Operations.GetEvent.Output {
-    guard let userID = UserTokenContext.currentUserID else {
-      return .unauthorized
-    }
-    guard let eventID = UUID(uuidString: input.path.eventId) else {
-      return .badRequest
-    }
-
-    do {
-      guard let event = try await latestEventSnapshot(eventID: eventID) else {
-        return .notFound
-      }
-      guard try await canViewEvent(event, userID: userID) else {
-        return .notFound
-      }
-      return .ok(.init(body: .json(await makeEvent(event))))
-    } catch {
-      logEventDatabaseError(
-        "event.read_failed",
-        "Failed to fetch event",
-        userID: userID,
-        error: error
-      )
-      return .badRequest
-    }
-  }
-
-  func updateEvent(
-    _ input: Operations.UpdateEvent.Input
-  ) async throws -> Operations.UpdateEvent.Output {
-    guard let userID = UserTokenContext.currentUserID else {
-      return .unauthorized
-    }
-    guard
-      let eventID = UUID(uuidString: input.path.eventId),
-      case .json(let body) = input.body
-    else {
-      return .badRequest
-    }
-
-    do {
-      guard let current = try await latestEventSnapshot(eventID: eventID),
-        current.event.organizerUserID == userID
-      else {
-        return .notFound
-      }
-      guard
-        let revision = eventRevisionRecord(
-          from: body,
-          eventID: eventID
-        )
-      else {
-        return .badRequest
-      }
-      guard let regionScoreRules = eventRegionScoreRuleRecords(from: body, eventID: eventID) else {
-        return .badRequest
-      }
-      if let imageID = revision.imageID {
-        guard try await ownedImageExists(imageID: imageID, userID: userID) else {
-          return .badRequest
-        }
-      }
-      try await database.write { (db) throws(ISO_9075.Error) in
-        try EventRevisionRecord.insert { revision }.execute(db)
-        try replaceEventRegionScoreRules(regionScoreRules, eventID: eventID, db: db)
-      }
-      return .ok(
-        .init(
-          body: .json(
-            await makeEvent(
-              EventSnapshot(
-                event: current.event,
-                revision: revision,
-                regionScoreRules: regionScoreRules
-              )
-            )
-          )
-        )
-      )
-    } catch {
-      logEventDatabaseError(
-        "event.update_failed",
-        "Failed to update event",
-        userID: userID,
-        error: error
-      )
-      return .badRequest
-    }
-  }
-
-  func registerEventParticipant(
-    _ input: Operations.RegisterEventParticipant.Input
-  ) async throws -> Operations.RegisterEventParticipant.Output {
-    guard let userID = UserTokenContext.currentUserID else {
-      return .unauthorized
-    }
-    guard let eventID = UUID(uuidString: input.path.eventId) else {
-      return .badRequest
-    }
-
-    do {
-      let registration: Result<EventParticipantRecord?, EventRegistrationError> =
-        try await database.write { (db) throws(ISO_9075.Error) in
-          try lockEventRegistration(eventID: eventID, db: db)
-          guard let event = try latestEventSnapshot(eventID: eventID, db: db),
-            canRegisterEvent(event, userID: userID, now: Date())
-          else {
-            return .success(nil)
-          }
-          if let participant = try eventParticipant(eventID: eventID, userID: userID, db: db) {
-            switch participant.status {
-            case .registered, .waitlisted, .attended:
-              return .success(participant)
-            case .canceled:
-              return .failure(.canceledParticipant)
-            }
-          }
-
-          let participantStatus: EventParticipantRecord.Status
-          if let capacity = event.revision.capacity {
-            let activeParticipantCount = try activeParticipantCount(eventID: eventID, db: db)
-            participantStatus = activeParticipantCount < capacity ? .registered : .waitlisted
-          } else {
-            participantStatus = .registered
-          }
-
-          let participant = EventParticipantRecord(
-            id: UUID(uuidString: UUID.uuidV7String())!,
-            eventID: eventID,
-            userID: userID,
-            status: participantStatus,
-            createdAt: Date()
-          )
-          try EventParticipantRecord.insert { participant }.execute(db)
-          return .success(participant)
-        }
-      let participant = try registration.get()
-      guard let participant
-      else {
-        return .notFound
-      }
-      return .ok(.init(body: .json(.init(participant))))
-    } catch EventRegistrationError.canceledParticipant {
-      return .badRequest
-    } catch {
-      logEventDatabaseError(
-        "event.participant_register_failed",
-        "Failed to register event participant",
-        userID: userID,
-        error: error
-      )
-      return .badRequest
-    }
-  }
-
-  func createEventQuestion(
-    _ input: Operations.CreateEventQuestion.Input
-  ) async throws -> Operations.CreateEventQuestion.Output {
-    guard let userID = UserTokenContext.currentUserID else {
-      return .unauthorized
-    }
-    guard let eventID = UUID(uuidString: input.path.eventId), case .json(let body) = input.body
-    else {
-      return .badRequest
-    }
-    let (imageID, validImageID) = parseOptionalUUID(body.imageID)
-    guard validImageID, body.questionNumber > 0 else {
-      return .badRequest
-    }
-
-    do {
-      guard try await isEventOrganizer(eventID: eventID, userID: userID) else {
-        return .notFound
-      }
-      if let imageID {
-        guard try await ownedImageExists(imageID: imageID, userID: userID) else {
-          return .badRequest
-        }
-      }
-      let question = EventQuestionRecord(
-        id: UUID(uuidString: UUID.uuidV7String())!,
-        eventID: eventID,
-        questionNumber: Int(body.questionNumber),
-        createdAt: Date()
-      )
-      let revision = EventQuestionRevisionRecord(
-        id: UUID(uuidString: UUID.uuidV7String())!,
-        eventQuestionID: question.id,
-        imageID: imageID,
-        note: body.note,
-        createdAt: Date()
-      )
-      try await database.write { (db) throws(ISO_9075.Error) in
-        try EventQuestionRecord.insert { question }.execute(db)
-        try EventQuestionRevisionRecord.insert { revision }.execute(db)
-      }
-      return .ok(
-        .init(
-          body: .json(
-            await makeEventQuestion(
-              EventQuestionSnapshot(question: question, revision: revision)
-            )
-          )
-        )
-      )
-    } catch {
-      logEventDatabaseError(
-        "event.question_create_failed",
-        "Failed to create event question",
-        userID: userID,
-        error: error
-      )
-      return .badRequest
-    }
-  }
-
-  func updateEventQuestion(
-    _ input: Operations.UpdateEventQuestion.Input
-  ) async throws -> Operations.UpdateEventQuestion.Output {
-    guard let userID = UserTokenContext.currentUserID else {
-      return .unauthorized
-    }
-    guard
-      let eventID = UUID(uuidString: input.path.eventId),
-      let questionID = UUID(uuidString: input.path.questionId),
-      case .json(let body) = input.body
-    else {
-      return .badRequest
-    }
-    let (imageID, validImageID) = parseOptionalUUID(body.imageID)
-    guard validImageID, body.questionNumber > 0 else {
-      return .badRequest
-    }
-
-    do {
-      guard try await isEventOrganizer(eventID: eventID, userID: userID),
-        let question = try await eventQuestion(questionID: questionID, eventID: eventID)
-      else {
-        return .notFound
-      }
-      guard question.questionNumber == Int(body.questionNumber) else {
-        return .badRequest
-      }
-      if let imageID {
-        guard try await ownedImageExists(imageID: imageID, userID: userID) else {
-          return .badRequest
-        }
-      }
-      let revision = EventQuestionRevisionRecord(
-        id: UUID(uuidString: UUID.uuidV7String())!,
-        eventQuestionID: questionID,
-        imageID: imageID,
-        note: body.note,
-        createdAt: Date()
-      )
-      try await database.write { (db) throws(ISO_9075.Error) in
-        try EventQuestionRevisionRecord.insert { revision }.execute(db)
-      }
-      return .ok(
-        .init(
-          body: .json(
-            await makeEventQuestion(
-              EventQuestionSnapshot(question: question, revision: revision)
-            )
-          )
-        )
-      )
-    } catch {
-      logEventDatabaseError(
-        "event.question_update_failed",
-        "Failed to update event question",
-        userID: userID,
-        error: error
-      )
-      return .badRequest
-    }
-  }
-
-  func createEventQuestionCorrectAnswer(
-    _ input: Operations.CreateEventQuestionCorrectAnswer.Input
-  ) async throws -> Operations.CreateEventQuestionCorrectAnswer.Output {
-    guard let userID = UserTokenContext.currentUserID else {
-      return .unauthorized
-    }
-    guard
-      let eventID = UUID(uuidString: input.path.eventId),
-      let questionID = UUID(uuidString: input.path.questionId),
-      case .json(let body) = input.body,
-      let varietyIDs = parseUUIDs(body.wineVarietyIDs)
-    else {
-      return .badRequest
-    }
-    let (regionID, validRegionID) = parseOptionalUUID(body.wineRegionID)
-    guard
-      validRegionID, isValidVintage(body.vintage),
-      isValidAlcoholByVolume(body.alcoholByVolume)
-    else {
-      return .badRequest
-    }
-
-    do {
-      guard try await isEventOrganizer(eventID: eventID, userID: userID),
-        try await eventQuestionExists(questionID: questionID, eventID: eventID)
-      else {
-        return .notFound
-      }
-      let result = try await insertCorrectAnswer(
-        questionID: questionID,
-        regionID: regionID,
-        vintage: body.vintage.map(Int.init),
-        alcoholByVolume: body.alcoholByVolume,
-        varietyIDs: varietyIDs,
-        requireNoExistingAnswer: true
-      )
-      return .ok(
-        .init(
-          body: .json(
-            .init(
-              answer: result.answer,
-              revision: result.revision,
-              wineVarietyIDs: varietyIDs
-            ))))
-    } catch EventRevisionMutationError.alreadyExists {
-      return .badRequest
-    } catch {
-      logEventDatabaseError(
-        "event.correct_answer_create_failed",
-        "Failed to create correct answer",
-        userID: userID,
-        error: error
-      )
-      return .badRequest
-    }
-  }
-
-  func updateEventQuestionCorrectAnswer(
-    _ input: Operations.UpdateEventQuestionCorrectAnswer.Input
-  ) async throws -> Operations.UpdateEventQuestionCorrectAnswer.Output {
-    guard let userID = UserTokenContext.currentUserID else {
-      return .unauthorized
-    }
-    guard
-      let eventID = UUID(uuidString: input.path.eventId),
-      let questionID = UUID(uuidString: input.path.questionId),
-      case .json(let body) = input.body,
-      let varietyIDs = parseUUIDs(body.wineVarietyIDs)
-    else {
-      return .badRequest
-    }
-    let (regionID, validRegionID) = parseOptionalUUID(body.wineRegionID)
-    guard
-      validRegionID, isValidVintage(body.vintage),
-      isValidAlcoholByVolume(body.alcoholByVolume)
-    else {
-      return .badRequest
-    }
-
-    do {
-      guard try await isEventOrganizer(eventID: eventID, userID: userID),
-        try await eventQuestionExists(questionID: questionID, eventID: eventID)
-      else {
-        return .notFound
-      }
-
-      let result = try await insertCorrectAnswer(
-        questionID: questionID,
-        regionID: regionID,
-        vintage: body.vintage.map(Int.init),
-        alcoholByVolume: body.alcoholByVolume,
-        varietyIDs: varietyIDs,
-        requireExistingAnswer: true
-      )
-      return .ok(
-        .init(
-          body: .json(
-            .init(
-              answer: result.answer,
-              revision: result.revision,
-              wineVarietyIDs: varietyIDs
-            ))))
-    } catch EventRevisionMutationError.missingExistingRevision {
-      return .notFound
-    } catch {
-      logEventDatabaseError(
-        "event.correct_answer_update_failed",
-        "Failed to update correct answer",
-        userID: userID,
-        error: error
-      )
-      return .badRequest
-    }
-  }
-
-  func createEventQuestionResponse(
-    _ input: Operations.CreateEventQuestionResponse.Input
-  ) async throws -> Operations.CreateEventQuestionResponse.Output {
-    guard let userID = UserTokenContext.currentUserID else {
-      return .unauthorized
-    }
-    guard
-      let eventID = UUID(uuidString: input.path.eventId),
-      let questionID = UUID(uuidString: input.path.questionId),
-      case .json(let body) = input.body,
-      let varietyIDs = parseUUIDs(body.wineVarietyIDs)
-    else {
-      return .badRequest
-    }
-    let (regionID, validRegionID) = parseOptionalUUID(body.wineRegionID)
-    guard
-      validRegionID, isValidVintage(body.vintage),
-      isValidAlcoholByVolume(body.alcoholByVolume)
-    else {
-      return .badRequest
-    }
-
-    do {
-      guard try await eventQuestionExists(questionID: questionID, eventID: eventID),
-        try await canSubmitResponse(eventID: eventID, userID: userID)
-      else {
-        return .notFound
-      }
-      let result = try await insertQuestionResponse(
-        questionID: questionID,
-        userID: userID,
-        regionID: regionID,
-        vintage: body.vintage.map(Int.init),
-        alcoholByVolume: body.alcoholByVolume,
-        note: body.note,
-        varietyIDs: varietyIDs,
-        requireNoExistingResponse: true
-      )
-      return .ok(
-        .init(
-          body: .json(
-            .init(
-              response: result.response,
-              revision: result.revision,
-              wineVarietyIDs: varietyIDs
-            ))))
-    } catch EventRevisionMutationError.alreadyExists {
-      return .badRequest
-    } catch {
-      logEventDatabaseError(
-        "event.response_create_failed",
-        "Failed to create event response",
-        userID: userID,
-        error: error
-      )
-      return .badRequest
-    }
-  }
-
-  func updateMyEventQuestionResponse(
-    _ input: Operations.UpdateMyEventQuestionResponse.Input
-  ) async throws -> Operations.UpdateMyEventQuestionResponse.Output {
-    guard let userID = UserTokenContext.currentUserID else {
-      return .unauthorized
-    }
-    guard
-      let eventID = UUID(uuidString: input.path.eventId),
-      let questionID = UUID(uuidString: input.path.questionId),
-      case .json(let body) = input.body,
-      let varietyIDs = parseUUIDs(body.wineVarietyIDs)
-    else {
-      return .badRequest
-    }
-    let (regionID, validRegionID) = parseOptionalUUID(body.wineRegionID)
-    guard
-      validRegionID, isValidVintage(body.vintage),
-      isValidAlcoholByVolume(body.alcoholByVolume)
-    else {
-      return .badRequest
-    }
-
-    do {
-      guard try await eventQuestionExists(questionID: questionID, eventID: eventID),
-        try await canSubmitResponse(eventID: eventID, userID: userID)
-      else {
-        return .notFound
-      }
-
-      let result = try await insertQuestionResponse(
-        questionID: questionID,
-        userID: userID,
-        regionID: regionID,
-        vintage: body.vintage.map(Int.init),
-        alcoholByVolume: body.alcoholByVolume,
-        note: body.note,
-        varietyIDs: varietyIDs,
-        requireExistingResponse: true
-      )
-      return .ok(
-        .init(
-          body: .json(
-            .init(
-              response: result.response,
-              revision: result.revision,
-              wineVarietyIDs: varietyIDs
-            ))))
-    } catch EventRevisionMutationError.missingExistingRevision {
-      return .notFound
-    } catch {
-      logEventDatabaseError(
-        "event.response_update_failed",
-        "Failed to update event response",
-        userID: userID,
-        error: error
-      )
-      return .badRequest
-    }
-  }
-
-  func getEventQuestions(
-    _ input: Operations.GetEventQuestions.Input
-  ) async throws -> Operations.GetEventQuestions.Output {
-    guard let userID = UserTokenContext.currentUserID else {
-      return .unauthorized
-    }
-    guard let eventID = UUID(uuidString: input.path.eventId) else {
-      return .badRequest
-    }
-
-    do {
-      guard let event = try await latestEventSnapshot(eventID: eventID) else {
-        return .notFound
-      }
-      guard try await canViewEvent(event, userID: userID) else {
-        return .notFound
-      }
-      let questions = try await latestEventQuestionSnapshots(eventID: eventID)
-      var questionSchemas: [Components.Schemas.EventQuestion] = []
-      for question in questions {
-        questionSchemas.append(await makeEventQuestion(question))
-      }
-      return .ok(.init(body: .json(questionSchemas)))
-    } catch {
-      logEventDatabaseError(
-        "event.question_list_failed",
-        "Failed to fetch event questions",
-        userID: userID,
-        error: error
-      )
-      return .badRequest
-    }
-  }
-
-  func getMyEventQuestionResponse(
-    _ input: Operations.GetMyEventQuestionResponse.Input
-  ) async throws -> Operations.GetMyEventQuestionResponse.Output {
-    guard let userID = UserTokenContext.currentUserID else {
-      return .unauthorized
-    }
-    guard
-      let eventID = UUID(uuidString: input.path.eventId),
-      let questionID = UUID(uuidString: input.path.questionId)
-    else {
-      return .badRequest
-    }
-
-    do {
-      guard try await eventQuestionExists(questionID: questionID, eventID: eventID) else {
-        return .notFound
-      }
-      let result = try await database.read {
-        (db) throws(ISO_9075.Error) -> (
-          EventQuestionResponseRecord, EventQuestionResponseRevisionRecord, [UUID]
-        )? in
-        guard
-          let response = try eventQuestionResponse(
-            questionID: questionID,
-            userID: userID,
-            db: db
-          ),
-          let revision = try latestResponseRevision(responseID: response.id, db: db)
-        else {
-          return nil
-        }
-        let varietyIDs = try responseVarietyIDs(revisionID: revision.id, db: db)
-        return (response, revision, varietyIDs)
-      }
-      guard let result else {
-        return .notFound
-      }
-      return .ok(
-        .init(
-          body: .json(
-            .init(response: result.0, revision: result.1, wineVarietyIDs: result.2)
-          )
-        )
-      )
-    } catch {
-      logEventDatabaseError(
-        "event.response_read_failed",
-        "Failed to fetch event response",
-        userID: userID,
-        error: error
-      )
-      return .badRequest
-    }
-  }
-
-  func getEventQuestionResponses(
-    _ input: Operations.GetEventQuestionResponses.Input
-  ) async throws -> Operations.GetEventQuestionResponses.Output {
-    guard let userID = UserTokenContext.currentUserID else {
-      return .unauthorized
-    }
-    guard
-      let eventID = UUID(uuidString: input.path.eventId),
-      let questionID = UUID(uuidString: input.path.questionId)
-    else {
-      return .badRequest
-    }
-
-    do {
-      guard try await isEventOrganizer(eventID: eventID, userID: userID),
-        try await eventQuestionExists(questionID: questionID, eventID: eventID)
-      else {
-        return .notFound
-      }
-      let results = try await database.read {
-        (db) throws(ISO_9075.Error) -> [(
-          EventQuestionResponseRecord, EventQuestionResponseRevisionRecord, [UUID]
-        )] in
-        let responses =
-          try EventQuestionResponseRecord
-          .where { $0.eventQuestionID.eq(questionID) }
-          .order { ($0.createdAt, $0.id) }
-          .fetch.all(db)
-        var out: [(EventQuestionResponseRecord, EventQuestionResponseRevisionRecord, [UUID])] = []
-        for response in responses {
-          guard let revision = try latestResponseRevision(responseID: response.id, db: db)
-          else {
-            continue
-          }
-          let varietyIDs = try responseVarietyIDs(revisionID: revision.id, db: db)
-          out.append((response, revision, varietyIDs))
-        }
-        return out
-      }
-      return .ok(
-        .init(
-          body: .json(
-            results.map {
-              Components.Schemas.EventQuestionResponse(
-                response: $0.0,
-                revision: $0.1,
-                wineVarietyIDs: $0.2
-              )
-            }
-          )
-        )
-      )
-    } catch {
-      logEventDatabaseError(
-        "event.response_list_failed",
-        "Failed to fetch event responses",
-        userID: userID,
-        error: error
-      )
-      return .badRequest
-    }
-  }
-
-  func getEventQuestionCorrectAnswer(
-    _ input: Operations.GetEventQuestionCorrectAnswer.Input
-  ) async throws -> Operations.GetEventQuestionCorrectAnswer.Output {
-    guard let userID = UserTokenContext.currentUserID else {
-      return .unauthorized
-    }
-    guard
-      let eventID = UUID(uuidString: input.path.eventId),
-      let questionID = UUID(uuidString: input.path.questionId)
-    else {
-      return .badRequest
-    }
-
-    do {
-      guard let event = try await latestEventSnapshot(eventID: eventID) else {
-        return .notFound
-      }
-      if event.event.organizerUserID != userID {
-        // Participants may only see the correct answer once it has been published.
-        guard try await canViewEvent(event, userID: userID),
-          let answersPublishedAt = event.revision.answersPublishedAt,
-          Date() >= answersPublishedAt
-        else {
-          return .notFound
-        }
-      }
-      guard try await eventQuestionExists(questionID: questionID, eventID: eventID) else {
-        return .notFound
-      }
-      let result = try await database.read {
-        (db) throws(ISO_9075.Error) -> (
-          EventQuestionCorrectAnswerRecord, EventQuestionCorrectAnswerRevisionRecord, [UUID]
-        )? in
-        guard
-          let answer = try correctAnswer(questionID: questionID, db: db),
-          let revision = try latestCorrectAnswerRevision(answerID: answer.id, db: db)
-        else {
-          return nil
-        }
-        let varietyIDs = try correctAnswerVarietyIDs(revisionID: revision.id, db: db)
-        return (answer, revision, varietyIDs)
-      }
-      guard let result else {
-        return .notFound
-      }
-      return .ok(
-        .init(
-          body: .json(
-            .init(answer: result.0, revision: result.1, wineVarietyIDs: result.2)
-          )
-        )
-      )
-    } catch {
-      logEventDatabaseError(
-        "event.correct_answer_read_failed",
-        "Failed to fetch correct answer",
-        userID: userID,
-        error: error
-      )
-      return .badRequest
-    }
-  }
-
-  func getEventParticipants(
-    _ input: Operations.GetEventParticipants.Input
-  ) async throws -> Operations.GetEventParticipants.Output {
-    guard let userID = UserTokenContext.currentUserID else {
-      return .unauthorized
-    }
-    guard let eventID = UUID(uuidString: input.path.eventId) else {
-      return .badRequest
-    }
-
-    do {
-      guard try await isEventOrganizer(eventID: eventID, userID: userID) else {
-        return .notFound
-      }
-      let participants = try await database.read { (db) throws(ISO_9075.Error) in
-        try EventParticipantRecord
-          .where { $0.eventID.eq(eventID) }
-          .order { ($0.createdAt, $0.id) }
-          .fetch.all(db)
-      }
-      return .ok(.init(body: .json(participants.map(Components.Schemas.EventParticipant.init))))
-    } catch {
-      logEventDatabaseError(
-        "event.participant_list_failed",
-        "Failed to fetch event participants",
-        userID: userID,
-        error: error
-      )
-      return .badRequest
-    }
-  }
-
-  func updateMyEventParticipant(
-    _ input: Operations.UpdateMyEventParticipant.Input
-  ) async throws -> Operations.UpdateMyEventParticipant.Output {
-    guard let userID = UserTokenContext.currentUserID else {
-      return .unauthorized
-    }
-    guard
-      let eventID = UUID(uuidString: input.path.eventId),
-      case .json(let body) = input.body,
-      let newStatus = EventParticipantRecord.Status(rawValue: body.status.rawValue)
-    else {
-      return .badRequest
-    }
-    // Only self-cancellation is permitted through this endpoint. Transitions such
-    // as waitlisted/attended are organizer- or system-driven and handled elsewhere.
-    guard newStatus == .canceled else {
-      return .badRequest
-    }
-
-    do {
-      let participant = try await database.write {
-        (db) throws(ISO_9075.Error) -> EventParticipantRecord? in
-        try lockEventRegistration(eventID: eventID, db: db)
-        guard var participant = try eventParticipant(eventID: eventID, userID: userID, db: db)
-        else {
-          return nil
-        }
-        if participant.status != .canceled {
-          participant.status = .canceled
-          try EventParticipantRecord.update(participant).execute(db)
-        }
-        return participant
-      }
-      guard let participant else {
-        return .notFound
-      }
-      return .ok(.init(body: .json(.init(participant))))
-    } catch {
-      logEventDatabaseError(
-        "event.participant_update_failed",
-        "Failed to update event participant",
-        userID: userID,
-        error: error
-      )
-      return .badRequest
-    }
-  }
-}
-
-extension API {
-  func getWineStyles(
-    _ input: Operations.GetWineStyles.Input
-  ) async throws -> Operations.GetWineStyles.Output {
-    guard let userID = UserTokenContext.currentUserID else { return .unauthorized }
-    do {
-      let styles = try await database.read { (db) throws(ISO_9075.Error) in
-        try WineStyleRecord.order { $0.name }.fetch.all(db)
-      }
-      return .ok(.init(body: .json(styles.map(Components.Schemas.WineStyle.init))))
-    } catch {
-      logEventDatabaseError(
-        "wine.styles.list_failed",
-        "Failed to fetch wine styles",
-        userID: userID,
-        error: error
-      )
-      return .badRequest
-    }
-  }
-
-  func getWineVarieties(
-    _ input: Operations.GetWineVarieties.Input
-  ) async throws -> Operations.GetWineVarieties.Output {
-    guard let userID = UserTokenContext.currentUserID else { return .unauthorized }
-    do {
-      let varieties = try await database.read { (db) throws(ISO_9075.Error) in
-        let varieties = try WineVarietyRecord.order { $0.name }.fetch.all(db)
-        let styleLinks = try WineVarietyStyleRecord.fetch.all(db)
-        let styleIDsByVarietyID = Dictionary(grouping: styleLinks, by: \.wineVarietyID)
-          .mapValues { links in
-            links.map(\.wineStyleID).sorted { $0.uuidString < $1.uuidString }
-          }
-        return varieties.map { variety in
-          (variety, styleIDsByVarietyID[variety.id, default: []])
-        }
-      }
-      return .ok(
-        .init(
-          body: .json(
-            varieties.map { variety, wineStyleIDs in
-              Components.Schemas.WineVariety(variety, wineStyleIDs: wineStyleIDs)
-            }
-          )
-        )
-      )
-    } catch {
-      logEventDatabaseError(
-        "wine.varieties.list_failed",
-        "Failed to fetch wine varieties",
-        userID: userID,
-        error: error
-      )
-      return .badRequest
-    }
-  }
-
-  func getWineRegionTypes(
-    _ input: Operations.GetWineRegionTypes.Input
-  ) async throws -> Operations.GetWineRegionTypes.Output {
-    guard let userID = UserTokenContext.currentUserID else { return .unauthorized }
-    do {
-      let types = try await database.read { (db) throws(ISO_9075.Error) in
-        try WineRegionTypeRecord.order { $0.name }.fetch.all(db)
-      }
-      return .ok(.init(body: .json(types.map(Components.Schemas.WineRegionType.init))))
-    } catch {
-      logEventDatabaseError(
-        "wine.region_types.list_failed",
-        "Failed to fetch wine region types",
-        userID: userID,
-        error: error
-      )
-      return .badRequest
-    }
-  }
-
-  func getWineRegions(
-    _ input: Operations.GetWineRegions.Input
-  ) async throws -> Operations.GetWineRegions.Output {
-    guard let userID = UserTokenContext.currentUserID else { return .unauthorized }
-    do {
-      let regions = try await database.read { (db) throws(ISO_9075.Error) in
-        try WineRegionRecord.order { $0.name }.fetch.all(db)
-      }
-      return .ok(.init(body: .json(regions.map(Components.Schemas.WineRegion.init))))
-    } catch {
-      logEventDatabaseError(
-        "wine.regions.list_failed",
-        "Failed to fetch wine regions",
-        userID: userID,
-        error: error
-      )
-      return .badRequest
-    }
-  }
-}
-
-extension API {
+extension BusinessService {
   fileprivate func eventRevisionRecord(
     from body: Components.Schemas.CreateEventRequest,
     eventID: UUID
   ) -> EventRevisionRecord? {
+    let dates =
+      [body.eventPeriod.startsAt, body.eventPeriod.endsAt]
+      + [
+        body.registrationPeriod?.startsAt, body.registrationPeriod?.endsAt, body.answersPublishedAt,
+        body.publishedAt, body.canceledAt,
+      ].compactMap { $0 }
+    guard
+      dates.allSatisfy({
+        $0.isFinite && abs($0 + Date.timeIntervalBetween1970AndReferenceDate) < 9_000_000_000_000
+      })
+    else { return nil }
     let title = body.title.trimmingCharacters(in: .whitespacesAndNewlines)
     let venueName = body.venueName.trimmingCharacters(in: .whitespacesAndNewlines)
     let addressLine1 = body.venueAddress.addressLine1.trimmingCharacters(
@@ -1119,7 +66,7 @@ extension API {
     guard validImageID else { return nil }
 
     return EventRevisionRecord(
-      id: UUID(uuidString: UUID.uuidV7String())!,
+      id: UUID(),
       eventID: eventID,
       title: title,
       body: body.body,
@@ -1173,228 +120,6 @@ extension API {
         wineRegionTypeID: wineRegionTypeID,
         points: Int(rule.points),
         createdAt: now
-      )
-    }
-  }
-
-  fileprivate func replaceEventRegionScoreRules(
-    _ rules: [EventRegionScoreRuleRecord],
-    eventID: UUID,
-    db: PostgreSQL.Connection
-  ) throws(ISO_9075.Error) {
-    let query: ISO_9075.Fragment =
-      "DELETE FROM public.event_region_score_rules WHERE event_id = \(eventID, as: UUID.self)"
-    _ = try db.execute(query)
-    if !rules.isEmpty {
-      try EventRegionScoreRuleRecord.insert { rules }.execute(db)
-    }
-  }
-
-  fileprivate func latestEventsVisible(to userID: UUID) async throws -> [EventSnapshot] {
-    try await database.read { (db) throws(ISO_9075.Error) in
-      let rows =
-        try EventRecord
-        .join(EventRevisionRecord.all) { event, latestRevision in
-          latestRevision.id.eq(
-            EventRevisionRecord
-              .where { $0.eventID.eq(event.id) }
-              .order { ($0.createdAt.desc(), $0.id.desc()) }
-              .limit(1)
-              .select(\.id)
-          )
-        }
-        .where { event, revision in
-          event.organizerUserID.eq(userID)
-            .or(
-              revision.visibility.eq(EventRecord.Visibility.public)
-                .and(revision.publishedAt.isNot(nil))
-                .and(revision.canceledAt.is(nil))
-            )
-        }
-        .order { event, revision in
-          (revision.startsAt.desc(), event.id.desc())
-        }
-        .selectStar()
-        .fetch.all(db)
-      return try snapshots(from: rows, db: db)
-    }
-  }
-
-  fileprivate func latestUserOrganizedEvents(
-    userID: UUID,
-    requesterUserID: UUID
-  ) async throws -> [EventSnapshot] {
-    try await database.read { (db) throws(ISO_9075.Error) in
-      if userID == requesterUserID {
-        let rows =
-          try EventRecord
-          .where { $0.organizerUserID.eq(userID) }
-          .join(EventRevisionRecord.all) { event, latestRevision in
-            latestRevision.id.eq(
-              EventRevisionRecord
-                .where { $0.eventID.eq(event.id) }
-                .order { ($0.createdAt.desc(), $0.id.desc()) }
-                .limit(1)
-                .select(\.id)
-            )
-          }
-          .order { event, revision in
-            (revision.startsAt.desc(), event.id.desc())
-          }
-          .selectStar()
-          .fetch.all(db)
-        return try snapshots(from: rows, db: db)
-      } else {
-        let rows =
-          try EventRecord
-          .where { $0.organizerUserID.eq(userID) }
-          .join(EventRevisionRecord.all) { event, latestRevision in
-            latestRevision.id.eq(
-              EventRevisionRecord
-                .where { $0.eventID.eq(event.id) }
-                .order { ($0.createdAt.desc(), $0.id.desc()) }
-                .limit(1)
-                .select(\.id)
-            )
-          }
-          .where { _, revision in
-            revision.visibility.eq(EventRecord.Visibility.public)
-              .and(revision.publishedAt.isNot(nil))
-              .and(revision.canceledAt.is(nil))
-          }
-          .order { event, revision in
-            (revision.startsAt.desc(), event.id.desc())
-          }
-          .selectStar()
-          .fetch.all(db)
-        return try snapshots(from: rows, db: db)
-      }
-    }
-  }
-
-  fileprivate func latestUserParticipatingEvents(
-    userID: UUID,
-    requesterUserID: UUID
-  ) async throws -> [EventSnapshot] {
-    try await database.read { (db) throws(ISO_9075.Error) in
-      if userID == requesterUserID {
-        let rows =
-          try EventRecord
-          .join(EventParticipantRecord.all) { event, participant in
-            event.id.eq(participant.eventID)
-          }
-          .join(EventRevisionRecord.all) { event, _, latestRevision in
-            latestRevision.id.eq(
-              EventRevisionRecord
-                .where { $0.eventID.eq(event.id) }
-                .order { ($0.createdAt.desc(), $0.id.desc()) }
-                .limit(1)
-                .select(\.id)
-            )
-          }
-          .where { _, participant, _ in
-            participant.userID.eq(userID)
-              .and(
-                participant.status.in([
-                  EventParticipantRecord.Status.registered,
-                  .waitlisted,
-                  .attended,
-                ])
-              )
-          }
-          .order { event, _, revision in
-            (revision.startsAt.desc(), event.id.desc())
-          }
-          .selectStar()
-          .fetch.all(db)
-        let eventRows = rows.map { event, _, revision in (event, revision) }
-        return try snapshots(from: eventRows, db: db)
-      } else {
-        let rows =
-          try EventRecord
-          .join(EventParticipantRecord.all) { event, participant in
-            event.id.eq(participant.eventID)
-          }
-          .join(EventRevisionRecord.all) { event, _, latestRevision in
-            latestRevision.id.eq(
-              EventRevisionRecord
-                .where { $0.eventID.eq(event.id) }
-                .order { ($0.createdAt.desc(), $0.id.desc()) }
-                .limit(1)
-                .select(\.id)
-            )
-          }
-          .where { _, participant, revision in
-            participant.userID.eq(userID)
-              .and(
-                participant.status.in([
-                  EventParticipantRecord.Status.registered,
-                  .waitlisted,
-                  .attended,
-                ])
-              )
-              .and(revision.visibility.eq(EventRecord.Visibility.public))
-              .and(revision.publishedAt.isNot(nil))
-              .and(revision.canceledAt.is(nil))
-          }
-          .order { event, _, revision in
-            (revision.startsAt.desc(), event.id.desc())
-          }
-          .selectStar()
-          .fetch.all(db)
-        let eventRows = rows.map { event, _, revision in (event, revision) }
-        return try snapshots(from: eventRows, db: db)
-      }
-    }
-  }
-
-  fileprivate func latestEventSnapshot(eventID: UUID) async throws -> EventSnapshot? {
-    try await database.read { (db) throws(ISO_9075.Error) in
-      try latestEventSnapshot(eventID: eventID, db: db)
-    }
-  }
-
-  fileprivate func latestEventSnapshot(
-    eventID: UUID,
-    db: PostgreSQL.Connection
-  ) throws(ISO_9075.Error) -> EventSnapshot? {
-    let row =
-      try EventRecord
-      .where { $0.id.eq(eventID) }
-      .join(EventRevisionRecord.all) { event, latestRevision in
-        latestRevision.id.eq(
-          EventRevisionRecord
-            .where { $0.eventID.eq(event.id) }
-            .order { ($0.createdAt.desc(), $0.id.desc()) }
-            .limit(1)
-            .select(\.id)
-        )
-      }
-      .selectStar()
-      .limit(1)
-      .fetch.all(db)
-      .first
-    guard let row else { return nil }
-    return try snapshots(from: [row], db: db).first
-  }
-
-  fileprivate func snapshots(
-    from rows: [(EventRecord, EventRevisionRecord)],
-    db: PostgreSQL.Connection
-  ) throws(ISO_9075.Error) -> [EventSnapshot] {
-    let eventIDs = rows.map(\.0.id)
-    guard !eventIDs.isEmpty else { return [] }
-    let scoreRules =
-      try EventRegionScoreRuleRecord
-      .where { $0.eventID.in(eventIDs) }
-      .order { ($0.eventID, $0.wineRegionTypeID) }
-      .fetch.all(db)
-    let scoreRulesByEventID = Dictionary(grouping: scoreRules, by: \.eventID)
-    return rows.map { event, revision in
-      EventSnapshot(
-        event: event,
-        revision: revision,
-        regionScoreRules: scoreRulesByEventID[event.id, default: []]
       )
     }
   }
@@ -1459,351 +184,6 @@ extension API {
     return hasActiveParticipant
   }
 
-  fileprivate func activeParticipantExists(eventID: UUID, userID: UUID) async throws -> Bool {
-    try await database.read { (db) throws(ISO_9075.Error) in
-      let participant =
-        try EventParticipantRecord
-        .where {
-          $0.eventID.eq(eventID)
-            .and($0.userID.eq(userID))
-            .and($0.status.in([EventParticipantRecord.Status.registered, .attended]))
-        }
-        .limit(1)
-        .fetch.one(db)
-      return participant != nil
-    }
-  }
-
-  fileprivate func eventParticipant(
-    eventID: UUID,
-    userID: UUID,
-    db: PostgreSQL.Connection
-  ) throws(ISO_9075.Error) -> EventParticipantRecord? {
-    try EventParticipantRecord
-      .where {
-        $0.eventID.eq(eventID)
-          .and($0.userID.eq(userID))
-      }
-      .limit(1)
-      .fetch.one(db)
-  }
-
-  fileprivate func activeParticipantCount(
-    eventID: UUID,
-    db: PostgreSQL.Connection
-  ) throws(ISO_9075.Error) -> Int {
-    let count =
-      try EventParticipantRecord
-      .where {
-        $0.eventID.eq(eventID)
-          .and($0.status.in([EventParticipantRecord.Status.registered, .attended]))
-      }
-      .fetch.count(db)
-    return Int(count.rawValue)
-  }
-
-  fileprivate func lockEventRegistration(
-    eventID: UUID,
-    db: PostgreSQL.Connection
-  ) throws(ISO_9075.Error) {
-    let query: ISO_9075.Fragment =
-      "SELECT id FROM public.events WHERE id = \(eventID, as: UUID.self) FOR UPDATE"
-    _ = try db.execute(query)
-  }
-
-  fileprivate func lockEventQuestion(
-    questionID: UUID,
-    db: PostgreSQL.Connection
-  ) throws(ISO_9075.Error) {
-    let query: ISO_9075.Fragment =
-      "SELECT id FROM public.event_questions WHERE id = \(questionID, as: UUID.self) FOR UPDATE"
-    _ = try db.execute(query)
-  }
-
-  fileprivate func ownedImageExists(
-    imageID: UUID,
-    userID: UUID
-  ) async throws -> Bool {
-    try await database.read { (db) throws(ISO_9075.Error) in
-      let image =
-        try ImageRecord
-        .where {
-          $0.id.eq(imageID)
-            .and($0.userID.eq(userID))
-        }
-        .limit(1)
-        .fetch.one(db)
-      return image != nil
-    }
-  }
-
-  fileprivate func isEventOrganizer(
-    eventID: UUID,
-    userID: UUID
-  ) async throws -> Bool {
-    try await database.read { (db) throws(ISO_9075.Error) in
-      let event =
-        try EventRecord
-        .where {
-          $0.id.eq(eventID)
-            .and($0.organizerUserID.eq(userID))
-        }
-        .limit(1)
-        .fetch.one(db)
-      return event != nil
-    }
-  }
-
-  fileprivate func eventQuestionExists(
-    questionID: UUID,
-    eventID: UUID
-  ) async throws -> Bool {
-    try await eventQuestion(questionID: questionID, eventID: eventID) != nil
-  }
-
-  fileprivate func eventQuestion(
-    questionID: UUID,
-    eventID: UUID
-  ) async throws -> EventQuestionRecord? {
-    try await database.read { (db) throws(ISO_9075.Error) in
-      try EventQuestionRecord
-        .where {
-          $0.id.eq(questionID)
-            .and($0.eventID.eq(eventID))
-        }
-        .limit(1)
-        .fetch.one(db)
-    }
-  }
-
-  fileprivate func latestEventQuestionSnapshots(
-    eventID: UUID
-  ) async throws -> [EventQuestionSnapshot] {
-    try await database.read { (db) throws(ISO_9075.Error) in
-      let rows =
-        try EventQuestionRecord
-        .where { $0.eventID.eq(eventID) }
-        .join(EventQuestionRevisionRecord.all) { question, latestRevision in
-          latestRevision.id.eq(
-            EventQuestionRevisionRecord
-              .where { $0.eventQuestionID.eq(question.id) }
-              .order { ($0.createdAt.desc(), $0.id.desc()) }
-              .limit(1)
-              .select(\.id)
-          )
-        }
-        .order { question, _ in
-          (question.questionNumber, question.id)
-        }
-        .selectStar()
-        .fetch.all(db)
-      return rows.map { question, revision in
-        EventQuestionSnapshot(question: question, revision: revision)
-      }
-    }
-  }
-
-  fileprivate func correctAnswer(
-    questionID: UUID,
-    db: PostgreSQL.Connection
-  ) throws(ISO_9075.Error) -> EventQuestionCorrectAnswerRecord? {
-    try EventQuestionCorrectAnswerRecord
-      .where { $0.eventQuestionID.eq(questionID) }
-      .limit(1)
-      .fetch.one(db)
-  }
-
-  fileprivate func eventQuestionResponse(
-    questionID: UUID,
-    userID: UUID,
-    db: PostgreSQL.Connection
-  ) throws(ISO_9075.Error) -> EventQuestionResponseRecord? {
-    try EventQuestionResponseRecord
-      .where {
-        $0.eventQuestionID.eq(questionID)
-          .and($0.userID.eq(userID))
-      }
-      .limit(1)
-      .fetch.one(db)
-  }
-
-  fileprivate func latestCorrectAnswerRevision(
-    answerID: UUID,
-    db: PostgreSQL.Connection
-  ) throws(ISO_9075.Error) -> EventQuestionCorrectAnswerRevisionRecord? {
-    try EventQuestionCorrectAnswerRevisionRecord
-      .where { $0.eventQuestionCorrectAnswerID.eq(answerID) }
-      .order { ($0.createdAt.desc(), $0.id.desc()) }
-      .limit(1)
-      .fetch.one(db)
-  }
-
-  fileprivate func correctAnswerVarietyIDs(
-    revisionID: UUID,
-    db: PostgreSQL.Connection
-  ) throws(ISO_9075.Error) -> [UUID] {
-    let rows =
-      try EventQuestionCorrectAnswerVarietyRecord
-      .where { $0.eventQuestionCorrectAnswerRevisionID.eq(revisionID) }
-      .fetch.all(db)
-    return rows.map(\.wineVarietyID).sorted { $0.uuidString < $1.uuidString }
-  }
-
-  fileprivate func latestResponseRevision(
-    responseID: UUID,
-    db: PostgreSQL.Connection
-  ) throws(ISO_9075.Error) -> EventQuestionResponseRevisionRecord? {
-    try EventQuestionResponseRevisionRecord
-      .where { $0.eventQuestionResponseID.eq(responseID) }
-      .order { ($0.submittedAt.desc(), $0.id.desc()) }
-      .limit(1)
-      .fetch.one(db)
-  }
-
-  fileprivate func responseVarietyIDs(
-    revisionID: UUID,
-    db: PostgreSQL.Connection
-  ) throws(ISO_9075.Error) -> [UUID] {
-    let rows =
-      try EventQuestionResponseVarietyRecord
-      .where { $0.eventQuestionResponseRevisionID.eq(revisionID) }
-      .fetch.all(db)
-    return rows.map(\.wineVarietyID).sorted { $0.uuidString < $1.uuidString }
-  }
-
-  fileprivate func insertCorrectAnswer(
-    questionID: UUID,
-    regionID: UUID?,
-    vintage: Int?,
-    alcoholByVolume: Double?,
-    varietyIDs: [UUID],
-    requireNoExistingAnswer: Bool = false,
-    requireExistingAnswer: Bool = false
-  ) async throws -> (
-    answer: EventQuestionCorrectAnswerRecord, revision: EventQuestionCorrectAnswerRevisionRecord
-  ) {
-    let result:
-      Result<
-        (EventQuestionCorrectAnswerRecord, EventQuestionCorrectAnswerRevisionRecord),
-        EventRevisionMutationError
-      > = try await database.write { (db) throws(ISO_9075.Error) in
-        if requireNoExistingAnswer || requireExistingAnswer {
-          try lockEventQuestion(questionID: questionID, db: db)
-        }
-        let existing = try correctAnswer(questionID: questionID, db: db)
-        if requireNoExistingAnswer, existing != nil {
-          return .failure(.alreadyExists)
-        }
-        if requireExistingAnswer, existing == nil {
-          return .failure(.missingExistingRevision)
-        }
-        let answer: EventQuestionCorrectAnswerRecord
-        if let existing {
-          answer = existing
-        } else {
-          answer = EventQuestionCorrectAnswerRecord(
-            id: UUID(uuidString: UUID.uuidV7String())!,
-            eventQuestionID: questionID,
-            createdAt: Date()
-          )
-          try EventQuestionCorrectAnswerRecord.insert { answer }.execute(db)
-        }
-        let revision = EventQuestionCorrectAnswerRevisionRecord(
-          id: UUID(uuidString: UUID.uuidV7String())!,
-          eventQuestionCorrectAnswerID: answer.id,
-          wineRegionID: regionID,
-          vintage: vintage,
-          alcoholByVolume: alcoholByVolume,
-          createdAt: Date()
-        )
-        try EventQuestionCorrectAnswerRevisionRecord.insert { revision }.execute(db)
-        let answerVarieties = varietyIDs.map { varietyID in
-          EventQuestionCorrectAnswerVarietyRecord(
-            eventQuestionCorrectAnswerRevisionID: revision.id,
-            wineVarietyID: varietyID,
-            createdAt: Date()
-          )
-        }
-        if !answerVarieties.isEmpty {
-          try EventQuestionCorrectAnswerVarietyRecord.insert { answerVarieties }.execute(db)
-        }
-        return .success((answer, revision))
-      }
-    return try result.get()
-  }
-
-  fileprivate func insertQuestionResponse(
-    questionID: UUID,
-    userID: UUID,
-    regionID: UUID?,
-    vintage: Int?,
-    alcoholByVolume: Double?,
-    note: String?,
-    varietyIDs: [UUID],
-    requireNoExistingResponse: Bool = false,
-    requireExistingResponse: Bool = false
-  ) async throws -> (
-    response: EventQuestionResponseRecord, revision: EventQuestionResponseRevisionRecord
-  ) {
-    let result:
-      Result<
-        (EventQuestionResponseRecord, EventQuestionResponseRevisionRecord),
-        EventRevisionMutationError
-      > = try await database.write { (db) throws(ISO_9075.Error) in
-        if requireNoExistingResponse || requireExistingResponse {
-          try lockEventQuestion(questionID: questionID, db: db)
-        }
-        // The aggregate carries the stable id and first-submission time; each
-        // update only appends a new revision, mirroring the events ↔
-        // event_revisions pattern.
-        let existing = try eventQuestionResponse(
-          questionID: questionID,
-          userID: userID,
-          db: db
-        )
-        if requireNoExistingResponse, existing != nil {
-          return .failure(.alreadyExists)
-        }
-        if requireExistingResponse, existing == nil {
-          return .failure(.missingExistingRevision)
-        }
-        let response: EventQuestionResponseRecord
-        if let existing {
-          response = existing
-        } else {
-          response = EventQuestionResponseRecord(
-            id: UUID(uuidString: UUID.uuidV7String())!,
-            eventQuestionID: questionID,
-            userID: userID,
-            createdAt: Date()
-          )
-          try EventQuestionResponseRecord.insert { response }.execute(db)
-        }
-        let revision = EventQuestionResponseRevisionRecord(
-          id: UUID(uuidString: UUID.uuidV7String())!,
-          eventQuestionResponseID: response.id,
-          wineRegionID: regionID,
-          vintage: vintage,
-          alcoholByVolume: alcoholByVolume,
-          note: note,
-          submittedAt: Date()
-        )
-        try EventQuestionResponseRevisionRecord.insert { revision }.execute(db)
-        let responseVarieties = varietyIDs.map { varietyID in
-          EventQuestionResponseVarietyRecord(
-            eventQuestionResponseRevisionID: revision.id,
-            wineVarietyID: varietyID,
-            createdAt: Date()
-          )
-        }
-        if !responseVarieties.isEmpty {
-          try EventQuestionResponseVarietyRecord.insert { responseVarieties }.execute(db)
-        }
-        return .success((response, revision))
-      }
-    return try result.get()
-  }
-
   fileprivate func parseOptionalUUID(_ string: String?) -> (id: UUID?, isValid: Bool) {
     guard let string else { return (nil, true) }
     guard let id = UUID(uuidString: string) else { return (nil, false) }
@@ -1835,102 +215,7 @@ extension API {
     guard let vintage else { return true }
     return vintage > 0
   }
-
-  fileprivate func logEventDatabaseError(
-    _ eventName: String,
-    _ message: Logger.Message,
-    userID: UUID,
-    error: any Error
-  ) {
-    AppRequestContext.current?.logger.appError(
-      eventName: eventName,
-      message,
-      metadata: AppLogMetadata.userID(userID).merging([
-        "db.operation": .string("event")
-      ]) { _, new in new },
-      error: error
-    )
-  }
 }
-
-extension API {
-  fileprivate func makeEvent(_ snapshot: EventSnapshot) async -> Components.Schemas.Event {
-    let imageURL = await resolveImageURL(imageID: snapshot.revision.imageID)
-    return Components.Schemas.Event(snapshot, imageURL: imageURL)
-  }
-
-  fileprivate func makeEventQuestion(
-    _ snapshot: EventQuestionSnapshot
-  ) async -> Components.Schemas.EventQuestion {
-    let imageURL = await resolveImageURL(imageID: snapshot.revision.imageID)
-    return Components.Schemas.EventQuestion(snapshot, imageURL: imageURL)
-  }
-
-  // Resolves a Cloudflare Images delivery URL for an image owned by its uploader.
-  // Best-effort: image display must never break an event read, so any failure
-  // (missing record, Cloudflare error, cache error) resolves to nil.
-  fileprivate func resolveImageURL(imageID: UUID?) async -> String? {
-    guard let imageID else { return nil }
-    do {
-      guard let image = try await imageRecord(imageID: imageID) else { return nil }
-      return try await eventImageURL(
-        cloudflareImageID: image.cloudflareImageID,
-        ownerUserID: image.userID
-      )
-    } catch {
-      AppRequestContext.current?.logger.appLog(
-        level: .warning,
-        eventName: "event.image_url_read_failed",
-        "Failed to resolve event image URL",
-        metadata: [
-          "image.uuid": .string(imageID.uuidString),
-          "cloudflare.operation": .string("images.image"),
-        ],
-        error: error
-      )
-      return nil
-    }
-  }
-
-  fileprivate func imageRecord(imageID: UUID) async throws -> ImageRecord? {
-    if let cached = try? await cachedImage(id: imageID) {
-      return cached
-    }
-    let image = try await database.read { (db) throws(ISO_9075.Error) in
-      try ImageRecord
-        .where { $0.id.eq(imageID) }
-        .limit(1)
-        .fetch.one(db)
-    }
-    if let image {
-      try? await cacheImage(image)
-    }
-    return image
-  }
-
-  // Reuses the same cache namespace as user profile image URLs; the key is keyed
-  // by the image owner and Cloudflare image id, which uniquely identify the URL.
-  fileprivate func eventImageURL(
-    cloudflareImageID: String,
-    ownerUserID: UUID
-  ) async throws -> String {
-    let key = ValkeyKey("image_url:\(ownerUserID.uuidString):\(cloudflareImageID)")
-    if let cached = try? await cache.getex(key, expiration: .seconds(60 * 10)) {
-      return String(decoding: Data(cached), as: UTF8.self)
-    }
-    let imageURL = try await cloudflareImagesClient.imageURL(
-      id: cloudflareImageID,
-      userID: ownerUserID
-    ).absoluteString
-    _ = try? await cache.set(
-      key,
-      value: Data(imageURL.utf8),
-      expiration: .seconds(60 * 10)
-    )
-    return imageURL
-  }
-}
-
 extension Components.Schemas.Event {
   fileprivate init(_ snapshot: EventSnapshot, imageURL: String?) {
     let event = snapshot.event
@@ -2101,5 +386,419 @@ extension Components.Schemas.WineRegion {
       wineRegionTypeID: region.wineRegionTypeID.uuidString,
       name: region.name
     )
+  }
+}
+
+extension BusinessService {
+  fileprivate func latestEventSnapshot(eventID: UUID, session: SQLSession? = nil) async throws
+    -> EventSnapshot?
+  {
+    let db = session ?? .pool(database)
+    guard
+      let event = try await db.query(EventRecord.self, "SELECT * FROM events WHERE id=$1", eventID)
+        .first,
+      let revision = try await db.query(
+        EventRevisionRecord.self,
+        "SELECT * FROM event_revisions WHERE event_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1",
+        eventID
+      ).first
+    else { return nil }
+    let rules = try await db.query(
+      EventRegionScoreRuleRecord.self,
+      "SELECT * FROM event_region_score_rules WHERE event_id=$1 ORDER BY wine_region_type_id",
+      eventID)
+    return EventSnapshot(event: event, revision: revision, regionScoreRules: rules)
+  }
+
+  fileprivate func visibleEvent(eventID: UUID, userID: UUID) async throws -> EventSnapshot {
+    guard let event = try await latestEventSnapshot(eventID: eventID),
+      try await canViewEvent(event, userID: userID)
+    else { throw AppError(status: .notFound, code: "not_found") }
+    return event
+  }
+
+  fileprivate func activeParticipantExists(eventID: UUID, userID: UUID) async throws -> Bool {
+    try await database.first(
+      EventParticipantRecord.self,
+      "SELECT * FROM event_participants WHERE event_id=$1 AND user_id=$2 AND status IN ('registered','attended') LIMIT 1",
+      eventID, userID) != nil
+  }
+
+  fileprivate func ownedImageExists(imageID: UUID, userID: UUID) async throws -> Bool {
+    try await database.first(
+      ImageRecord.self, "SELECT * FROM images WHERE id=$1 AND user_id=$2", imageID, userID) != nil
+  }
+
+  fileprivate func requireOrganizer(eventID: UUID, userID: UUID) async throws -> EventSnapshot {
+    guard let event = try await latestEventSnapshot(eventID: eventID),
+      event.event.organizerUserID == userID
+    else { throw AppError(status: .notFound, code: "not_found") }
+    return event
+  }
+
+  fileprivate func eventQuestion(questionID: UUID, eventID: UUID) async throws
+    -> EventQuestionRecord?
+  {
+    try await database.first(
+      EventQuestionRecord.self, "SELECT * FROM event_questions WHERE id=$1 AND event_id=$2",
+      questionID, eventID)
+  }
+
+  fileprivate func makeEvent(_ snapshot: EventSnapshot) async -> Components.Schemas.Event {
+    Components.Schemas.Event(
+      snapshot, imageURL: await resolveImageURL(imageID: snapshot.revision.imageID))
+  }
+
+  fileprivate func makeEventQuestion(_ snapshot: EventQuestionSnapshot) async
+    -> Components.Schemas.EventQuestion
+  {
+    Components.Schemas.EventQuestion(
+      snapshot, imageURL: await resolveImageURL(imageID: snapshot.revision.imageID))
+  }
+
+  func listEvents(userID: UUID, organizer: UUID? = nil, participant: UUID? = nil) async throws
+    -> [Components.Schemas.Event]
+  {
+    let events: [EventRecord]
+    if let organizer {
+      events = try await database.query(
+        EventRecord.self, "SELECT * FROM events WHERE organizer_user_id=$1", organizer)
+    } else if let participant {
+      events = try await database.query(
+        EventRecord.self,
+        "SELECT e.* FROM events e JOIN event_participants p ON e.id=p.event_id WHERE p.user_id=$1 AND p.status IN ('registered','waitlisted','attended')",
+        participant)
+    } else {
+      events = try await database.query(EventRecord.self, "SELECT * FROM events")
+    }
+    guard !events.isEmpty else { return [] }
+    let ids = String(decoding: try JSONCoder.encode(events.map { $0.id.uuidString }), as: UTF8.self)
+    let revisions = try await database.query(
+      EventRevisionRecord.self,
+      "SELECT DISTINCT ON (event_id) * FROM event_revisions WHERE event_id IN (SELECT value::uuid FROM jsonb_array_elements_text($1::jsonb)) ORDER BY event_id,created_at DESC,id DESC",
+      ids)
+    let rules = try await database.query(
+      EventRegionScoreRuleRecord.self,
+      "SELECT * FROM event_region_score_rules WHERE event_id IN (SELECT value::uuid FROM jsonb_array_elements_text($1::jsonb)) ORDER BY event_id,wine_region_type_id",
+      ids)
+    let latest = Dictionary(uniqueKeysWithValues: revisions.map { ($0.eventID, $0) })
+    let groupedRules = Dictionary(grouping: rules, by: \.eventID)
+    var snapshots: [EventSnapshot] = []
+    for event in events {
+      guard let revision = latest[event.id] else { continue }
+      let snapshot = EventSnapshot(
+        event: event, revision: revision, regionScoreRules: groupedRules[event.id, default: []])
+      let ownList = organizer == userID || participant == userID
+      let publicEvent =
+        snapshot.revision.visibility == .public && snapshot.revision.publishedAt != nil
+        && snapshot.revision.canceledAt == nil
+      let ownEvent = organizer == nil && participant == nil && event.organizerUserID == userID
+      if ownList || ownEvent || publicEvent { snapshots.append(snapshot) }
+    }
+    snapshots.sort {
+      ($0.revision.startsAt, $0.event.id.uuidString) > (
+        $1.revision.startsAt, $1.event.id.uuidString
+      )
+    }
+    var results: [Components.Schemas.Event] = []
+    for snapshot in snapshots { results.append(await makeEvent(snapshot)) }
+    return results
+  }
+
+  func readEvent(eventID: UUID, userID: UUID) async throws -> Components.Schemas.Event {
+    await makeEvent(try await visibleEvent(eventID: eventID, userID: userID))
+  }
+
+  func saveEvent(
+    _ body: Components.Schemas.CreateEventRequest, eventID existingID: UUID? = nil, userID: UUID
+  ) async throws -> Components.Schemas.Event {
+    let event: EventRecord
+    if let existingID {
+      event = try await requireOrganizer(eventID: existingID, userID: userID).event
+    } else {
+      event = EventRecord(id: UUID(), organizerUserID: userID, createdAt: Date())
+    }
+    guard let revision = eventRevisionRecord(from: body, eventID: event.id),
+      let rules = eventRegionScoreRuleRecords(from: body, eventID: event.id)
+    else { throw AppError(status: .badRequest, code: "bad_request") }
+    if let imageID = revision.imageID, try await !ownedImageExists(imageID: imageID, userID: userID)
+    {
+      throw AppError(status: .badRequest, code: "bad_request")
+    }
+    try await database.transaction { tx in
+      let db = SQLSession.transaction(tx)
+      if existingID == nil { try await db.insert(event) }
+      try await db.insert(revision)
+      try await db.execute("DELETE FROM event_region_score_rules WHERE event_id=$1", event.id)
+      for rule in rules { try await db.insert(rule) }
+    }
+    return await makeEvent(EventSnapshot(event: event, revision: revision, regionScoreRules: rules))
+  }
+
+  func registerParticipant(eventID: UUID, userID: UUID) async throws
+    -> Components.Schemas.EventParticipant
+  {
+    let participant = try await database.transaction { tx in
+      let db = SQLSession.transaction(tx)
+      try await db.execute("SELECT id FROM events WHERE id=$1 FOR UPDATE", eventID)
+      guard let event = try await latestEventSnapshot(eventID: eventID, session: db),
+        canRegisterEvent(event, userID: userID, now: Date())
+      else { throw AppError(status: .notFound, code: "not_found") }
+      if let existing = try await db.query(
+        EventParticipantRecord.self,
+        "SELECT * FROM event_participants WHERE event_id=$1 AND user_id=$2", eventID, userID
+      ).first {
+        guard existing.status != .canceled else {
+          throw AppError(status: .badRequest, code: "bad_request")
+        }
+        return existing
+      }
+      struct Count: Decodable { let count: Int }
+      let count = try await db.query(
+        Count.self,
+        "SELECT count(*) AS count FROM event_participants WHERE event_id=$1 AND status IN ('registered','attended')",
+        eventID
+      ).first!.count
+      let status: EventParticipantRecord.Status =
+        event.revision.capacity.map { count < $0 ? .registered : .waitlisted } ?? .registered
+      let record = EventParticipantRecord(
+        id: UUID(), eventID: eventID, userID: userID, status: status, createdAt: Date())
+      try await db.insert(record)
+      return record
+    }
+    return .init(participant)
+  }
+
+  func participants(eventID: UUID, userID: UUID) async throws -> [Components.Schemas
+    .EventParticipant]
+  {
+    _ = try await requireOrganizer(eventID: eventID, userID: userID)
+    return try await database.query(
+      EventParticipantRecord.self,
+      "SELECT * FROM event_participants WHERE event_id=$1 ORDER BY created_at,id", eventID
+    ).map(Components.Schemas.EventParticipant.init)
+  }
+
+  func cancelParticipation(
+    eventID: UUID, userID: UUID, body: Components.Schemas.UpdateEventParticipantRequest
+  ) async throws -> Components.Schemas.EventParticipant {
+    guard body.status == .canceled else { throw AppError(status: .badRequest, code: "bad_request") }
+    return try await database.transaction { tx in
+      let db = SQLSession.transaction(tx)
+      try await db.execute("SELECT id FROM events WHERE id=$1 FOR UPDATE", eventID)
+      guard
+        var participant = try await db.query(
+          EventParticipantRecord.self,
+          "SELECT * FROM event_participants WHERE event_id=$1 AND user_id=$2", eventID, userID
+        ).first
+      else { throw AppError(status: .notFound, code: "not_found") }
+      try await db.execute(
+        "UPDATE event_participants SET status='canceled' WHERE id=$1", participant.id)
+      participant.status = .canceled
+      return .init(participant)
+    }
+  }
+
+  func questions(eventID: UUID, userID: UUID) async throws -> [Components.Schemas.EventQuestion] {
+    _ = try await visibleEvent(eventID: eventID, userID: userID)
+    let records = try await database.query(
+      EventQuestionRecord.self,
+      "SELECT * FROM event_questions WHERE event_id=$1 ORDER BY question_number,id", eventID)
+    let revisions = try await database.query(
+      EventQuestionRevisionRecord.self,
+      "SELECT DISTINCT ON (r.event_question_id) r.* FROM event_question_revisions r JOIN event_questions q ON q.id=r.event_question_id WHERE q.event_id=$1 ORDER BY r.event_question_id,r.created_at DESC,r.id DESC",
+      eventID)
+    let latest = Dictionary(uniqueKeysWithValues: revisions.map { ($0.eventQuestionID, $0) })
+    var results: [Components.Schemas.EventQuestion] = []
+    for question in records {
+      if let revision = latest[question.id] {
+        results.append(await makeEventQuestion(.init(question: question, revision: revision)))
+      }
+    }
+    return results
+  }
+
+  func saveQuestion(
+    eventID: UUID, questionID: UUID? = nil, userID: UUID,
+    body: Components.Schemas.CreateEventQuestionRequest
+  ) async throws -> Components.Schemas.EventQuestion {
+    _ = try await requireOrganizer(eventID: eventID, userID: userID)
+    let (imageID, valid) = parseOptionalUUID(body.imageID)
+    guard valid, body.questionNumber > 0 else {
+      throw AppError(status: .badRequest, code: "bad_request")
+    }
+    if let imageID, try await !ownedImageExists(imageID: imageID, userID: userID) {
+      throw AppError(status: .badRequest, code: "bad_request")
+    }
+    let question: EventQuestionRecord
+    if let questionID {
+      guard let current = try await eventQuestion(questionID: questionID, eventID: eventID) else {
+        throw AppError(status: .notFound, code: "not_found")
+      }
+      guard current.questionNumber == Int(body.questionNumber) else {
+        throw AppError(status: .badRequest, code: "bad_request")
+      }
+      question = current
+    } else {
+      question = .init(
+        id: UUID(), eventID: eventID, questionNumber: Int(body.questionNumber), createdAt: Date())
+    }
+    let revision = EventQuestionRevisionRecord(
+      id: UUID(), eventQuestionID: question.id, imageID: imageID, note: body.note, createdAt: Date()
+    )
+    try await database.transaction { tx in
+      let db = SQLSession.transaction(tx)
+      if questionID == nil { try await db.insert(question) }
+      try await db.insert(revision)
+    }
+    return await makeEventQuestion(.init(question: question, revision: revision))
+  }
+
+  func saveCorrectAnswer(
+    eventID: UUID, questionID: UUID, userID: UUID,
+    body: Components.Schemas.CreateEventQuestionCorrectAnswerRequest, update: Bool
+  ) async throws -> Components.Schemas.EventQuestionCorrectAnswer {
+    _ = try await requireOrganizer(eventID: eventID, userID: userID)
+    guard try await eventQuestion(questionID: questionID, eventID: eventID) != nil else {
+      throw AppError(status: .notFound, code: "not_found")
+    }
+    let (regionID, valid) = parseOptionalUUID(body.wineRegionID)
+    guard valid, let varieties = parseUUIDs(body.wineVarietyIDs), isValidVintage(body.vintage),
+      isValidAlcoholByVolume(body.alcoholByVolume)
+    else { throw AppError(status: .badRequest, code: "bad_request") }
+    return try await database.transaction { tx in
+      let db = SQLSession.transaction(tx)
+      try await db.execute("SELECT id FROM event_questions WHERE id=$1 FOR UPDATE", questionID)
+      let existing = try await db.query(
+        EventQuestionCorrectAnswerRecord.self,
+        "SELECT * FROM event_question_correct_answers WHERE event_question_id=$1", questionID
+      ).first
+      guard (existing != nil) == update else {
+        throw AppError(
+          status: update ? .notFound : .badRequest, code: update ? "not_found" : "bad_request")
+      }
+      let answer =
+        existing
+        ?? EventQuestionCorrectAnswerRecord(
+          id: UUID(), eventQuestionID: questionID, createdAt: Date())
+      if existing == nil { try await db.insert(answer) }
+      let revision = EventQuestionCorrectAnswerRevisionRecord(
+        id: UUID(), eventQuestionCorrectAnswerID: answer.id, wineRegionID: regionID,
+        vintage: body.vintage.map(Int.init), alcoholByVolume: body.alcoholByVolume,
+        createdAt: Date())
+      try await db.insert(revision)
+      for variety in varieties {
+        try await db.insert(
+          EventQuestionCorrectAnswerVarietyRecord(
+            eventQuestionCorrectAnswerRevisionID: revision.id, wineVarietyID: variety,
+            createdAt: Date()))
+      }
+      return .init(answer: answer, revision: revision, wineVarietyIDs: varieties)
+    }
+  }
+
+  func correctAnswer(eventID: UUID, questionID: UUID, userID: UUID) async throws
+    -> Components.Schemas.EventQuestionCorrectAnswer
+  {
+    let event = try await visibleEvent(eventID: eventID, userID: userID)
+    if event.event.organizerUserID != userID {
+      guard let published = event.revision.answersPublishedAt, Date() >= published else {
+        throw AppError(status: .notFound, code: "not_found")
+      }
+    }
+    guard try await eventQuestion(questionID: questionID, eventID: eventID) != nil,
+      let answer = try await database.first(
+        EventQuestionCorrectAnswerRecord.self,
+        "SELECT * FROM event_question_correct_answers WHERE event_question_id=$1", questionID),
+      let revision = try await database.first(
+        EventQuestionCorrectAnswerRevisionRecord.self,
+        "SELECT * FROM event_question_correct_answer_revisions WHERE event_question_correct_answer_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1",
+        answer.id)
+    else { throw AppError(status: .notFound, code: "not_found") }
+    let links = try await database.query(
+      EventQuestionCorrectAnswerVarietyRecord.self,
+      "SELECT * FROM event_question_correct_answer_revision_varieties WHERE event_question_correct_answer_revision_id=$1 ORDER BY wine_variety_id",
+      revision.id)
+    return .init(answer: answer, revision: revision, wineVarietyIDs: links.map(\.wineVarietyID))
+  }
+
+  func saveResponse(
+    eventID: UUID, questionID: UUID, userID: UUID,
+    body: Components.Schemas.CreateEventQuestionResponseRequest, update: Bool
+  ) async throws -> Components.Schemas.EventQuestionResponse {
+    guard try await eventQuestion(questionID: questionID, eventID: eventID) != nil,
+      try await canSubmitResponse(eventID: eventID, userID: userID)
+    else { throw AppError(status: .notFound, code: "not_found") }
+    let (regionID, valid) = parseOptionalUUID(body.wineRegionID)
+    guard valid, let varieties = parseUUIDs(body.wineVarietyIDs), isValidVintage(body.vintage),
+      isValidAlcoholByVolume(body.alcoholByVolume)
+    else { throw AppError(status: .badRequest, code: "bad_request") }
+    return try await database.transaction { tx in
+      let db = SQLSession.transaction(tx)
+      try await db.execute("SELECT id FROM event_questions WHERE id=$1 FOR UPDATE", questionID)
+      let existing = try await db.query(
+        EventQuestionResponseRecord.self,
+        "SELECT * FROM event_question_responses WHERE event_question_id=$1 AND user_id=$2",
+        questionID, userID
+      ).first
+      guard (existing != nil) == update else {
+        throw AppError(
+          status: update ? .notFound : .badRequest, code: update ? "not_found" : "bad_request")
+      }
+      let response =
+        existing
+        ?? EventQuestionResponseRecord(
+          id: UUID(), eventQuestionID: questionID, userID: userID, createdAt: Date())
+      if existing == nil { try await db.insert(response) }
+      let revision = EventQuestionResponseRevisionRecord(
+        id: UUID(), eventQuestionResponseID: response.id, wineRegionID: regionID,
+        vintage: body.vintage.map(Int.init), alcoholByVolume: body.alcoholByVolume, note: body.note,
+        submittedAt: Date())
+      try await db.insert(revision)
+      for variety in varieties {
+        try await db.insert(
+          EventQuestionResponseVarietyRecord(
+            eventQuestionResponseRevisionID: revision.id, wineVarietyID: variety, createdAt: Date())
+        )
+      }
+      return .init(response: response, revision: revision, wineVarietyIDs: varieties)
+    }
+  }
+
+  func responses(eventID: UUID, questionID: UUID, userID: UUID, onlyMine: Bool) async throws
+    -> [Components.Schemas.EventQuestionResponse]
+  {
+    guard try await eventQuestion(questionID: questionID, eventID: eventID) != nil else {
+      throw AppError(status: .notFound, code: "not_found")
+    }
+    let records: [EventQuestionResponseRecord]
+    if onlyMine {
+      records = try await database.query(
+        EventQuestionResponseRecord.self,
+        "SELECT * FROM event_question_responses WHERE event_question_id=$1 AND user_id=$2 ORDER BY created_at,id",
+        questionID, userID)
+    } else {
+      _ = try await requireOrganizer(eventID: eventID, userID: userID)
+      records = try await database.query(
+        EventQuestionResponseRecord.self,
+        "SELECT * FROM event_question_responses WHERE event_question_id=$1 ORDER BY created_at,id",
+        questionID)
+    }
+    var results: [Components.Schemas.EventQuestionResponse] = []
+    for response in records {
+      guard
+        let revision = try await database.first(
+          EventQuestionResponseRevisionRecord.self,
+          "SELECT * FROM event_question_response_revisions WHERE event_question_response_id=$1 ORDER BY submitted_at DESC,id DESC LIMIT 1",
+          response.id)
+      else { continue }
+      let links = try await database.query(
+        EventQuestionResponseVarietyRecord.self,
+        "SELECT * FROM event_question_response_revision_varieties WHERE event_question_response_revision_id=$1 ORDER BY wine_variety_id",
+        revision.id)
+      results.append(
+        .init(response: response, revision: revision, wineVarietyIDs: links.map(\.wineVarietyID)))
+    }
+    return results
   }
 }
