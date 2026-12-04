@@ -1,56 +1,84 @@
 import Foundation
-import ISO_9075_Foundation
-import PostgreSQL
-import SQL
-import SQL_Foundation_Integration
-import SQL_Macros
+import GarudaPostgres
 
-@Table("events")
-struct EventRecord: Codable, Identifiable, Hashable {
-  enum Visibility: String, Codable, QueryBindable, Sendable {
+struct EventRecord: Codable, Identifiable, Hashable, Sendable {
+  enum Visibility: String, Codable, Sendable {
     case `public`
     case unlisted
     case `private`
   }
 
   var id: UUID
-  @Column("organizer_user_id") var organizerUserID: UUID
-  @Column("created_at") var createdAt: Date
+  var organizerUserID: UUID
+  var createdAt: Date
+
+  enum CodingKeys: String, CodingKey {
+    case id
+    case organizerUserID = "organizer_user_id"
+    case createdAt = "created_at"
+  }
 }
 
-@Table("event_revisions")
-struct EventRevisionRecord: Codable, Identifiable, Hashable {
+struct EventRevisionRecord: Codable, Identifiable, Hashable, Sendable {
   var id: UUID
-  @Column("event_id") var eventID: UUID
+  var eventID: UUID
   var title: String
   var body: String
-  @Column("image_id") var imageID: UUID?
-  @Column("venue_name") var venueName: String
-  @Column("venue_address_line1") var venueAddressLine1: String
-  @Column("venue_address_line2") var venueAddressLine2: String?
-  @Column("venue_locality") var venueLocality: String?
-  @Column("venue_administrative_area") var venueAdministrativeArea: String?
-  @Column("venue_postal_code") var venuePostalCode: String?
-  @Column("venue_country_code") var venueCountryCode: String
-  @Column("venue_latitude") var venueLatitude: Double?
-  @Column("venue_longitude") var venueLongitude: Double?
-  @Column("registration_starts_at") var registrationStartsAt: Date?
-  @Column("registration_ends_at") var registrationEndsAt: Date?
-  @Column("starts_at") var startsAt: Date
-  @Column("ends_at") var endsAt: Date
-  @Column("answers_published_at") var answersPublishedAt: Date?
+  var imageID: UUID?
+  var venueName: String
+  var venueAddressLine1: String
+  var venueAddressLine2: String?
+  var venueLocality: String?
+  var venueAdministrativeArea: String?
+  var venuePostalCode: String?
+  var venueCountryCode: String
+  var venueLatitude: Double?
+  var venueLongitude: Double?
+  var registrationStartsAt: Date?
+  var registrationEndsAt: Date?
+  var startsAt: Date
+  var endsAt: Date
+  var answersPublishedAt: Date?
   var capacity: Int?
-  @Column("entry_fee_minor_amount") var entryFeeMinorAmount: Int64?
-  @Column("entry_fee_currency_code") var entryFeeCurrencyCode: String?
+  var entryFeeMinorAmount: Int64?
+  var entryFeeCurrencyCode: String?
   var visibility: EventRecord.Visibility
-  @Column("published_at") var publishedAt: Date?
-  @Column("canceled_at") var canceledAt: Date?
-  @Column("created_at") var createdAt: Date
+  var publishedAt: Date?
+  var canceledAt: Date?
+  var createdAt: Date
+
+  enum CodingKeys: String, CodingKey {
+    case id
+    case eventID = "event_id"
+    case title
+    case body
+    case imageID = "image_id"
+    case venueName = "venue_name"
+    case venueAddressLine1 = "venue_address_line1"
+    case venueAddressLine2 = "venue_address_line2"
+    case venueLocality = "venue_locality"
+    case venueAdministrativeArea = "venue_administrative_area"
+    case venuePostalCode = "venue_postal_code"
+    case venueCountryCode = "venue_country_code"
+    case venueLatitude = "venue_latitude"
+    case venueLongitude = "venue_longitude"
+    case registrationStartsAt = "registration_starts_at"
+    case registrationEndsAt = "registration_ends_at"
+    case startsAt = "starts_at"
+    case endsAt = "ends_at"
+    case answersPublishedAt = "answers_published_at"
+    case capacity
+    case entryFeeMinorAmount = "entry_fee_minor_amount"
+    case entryFeeCurrencyCode = "entry_fee_currency_code"
+    case visibility
+    case publishedAt = "published_at"
+    case canceledAt = "canceled_at"
+    case createdAt = "created_at"
+  }
 }
 
-@Table("event_participants")
-struct EventParticipantRecord: Codable, Identifiable, Hashable {
-  enum Status: String, Codable, QueryBindable, Sendable {
+struct EventParticipantRecord: Codable, Identifiable, Hashable, Sendable {
+  enum Status: String, Codable, Sendable {
     case registered
     case waitlisted
     case canceled
@@ -58,123 +86,267 @@ struct EventParticipantRecord: Codable, Identifiable, Hashable {
   }
 
   var id: UUID
-  @Column("event_id") var eventID: UUID
-  @Column("user_id") var userID: UUID
+  var eventID: UUID
+  var userID: UUID
   var status: Status
-  @Column("created_at") var createdAt: Date
+  var createdAt: Date
+
+  enum CodingKeys: String, CodingKey {
+    case id
+    case eventID = "event_id"
+    case userID = "user_id"
+    case status
+    case createdAt = "created_at"
+  }
 }
 
-@Table("event_questions")
-struct EventQuestionRecord: Codable, Identifiable, Hashable {
+struct EventQuestionRecord: Codable, Identifiable, Hashable, Sendable {
   var id: UUID
-  @Column("event_id") var eventID: UUID
-  @Column("question_number") var questionNumber: Int
-  @Column("created_at") var createdAt: Date
+  var eventID: UUID
+  var questionNumber: Int
+  var createdAt: Date
+
+  enum CodingKeys: String, CodingKey {
+    case id
+    case eventID = "event_id"
+    case questionNumber = "question_number"
+    case createdAt = "created_at"
+  }
 }
 
-@Table("event_question_revisions")
-struct EventQuestionRevisionRecord: Codable, Identifiable, Hashable {
+struct EventQuestionRevisionRecord: Codable, Identifiable, Hashable, Sendable {
   var id: UUID
-  @Column("event_question_id") var eventQuestionID: UUID
-  @Column("image_id") var imageID: UUID?
+  var eventQuestionID: UUID
+  var imageID: UUID?
   var note: String?
-  @Column("created_at") var createdAt: Date
+  var createdAt: Date
+
+  enum CodingKeys: String, CodingKey {
+    case id
+    case eventQuestionID = "event_question_id"
+    case imageID = "image_id"
+    case note
+    case createdAt = "created_at"
+  }
 }
 
-@Table("event_region_score_rules")
-struct EventRegionScoreRuleRecord: Codable, Hashable {
-  @Column("event_id") var eventID: UUID
-  @Column("wine_region_type_id") var wineRegionTypeID: UUID
+struct EventRegionScoreRuleRecord: Codable, Hashable, Sendable {
+  var eventID: UUID
+  var wineRegionTypeID: UUID
   var points: Int
-  @Column("created_at") var createdAt: Date
+  var createdAt: Date
+
+  enum CodingKeys: String, CodingKey {
+    case eventID = "event_id"
+    case wineRegionTypeID = "wine_region_type_id"
+    case points
+    case createdAt = "created_at"
+  }
 }
 
-@Table("wine_styles")
-struct WineStyleRecord: Codable, Identifiable, Hashable {
+struct WineStyleRecord: Codable, Identifiable, Hashable, Sendable {
   var id: UUID
   var code: String
   var name: String
-  @Column("created_at") var createdAt: Date
+  var createdAt: Date
+
+  enum CodingKeys: String, CodingKey {
+    case id
+    case code
+    case name
+    case createdAt = "created_at"
+  }
 }
 
-@Table("wine_varieties")
-struct WineVarietyRecord: Codable, Identifiable, Hashable {
+struct WineVarietyRecord: Codable, Identifiable, Hashable, Sendable {
   var id: UUID
   var name: String
-  @Column("created_at") var createdAt: Date
+  var createdAt: Date
+
+  enum CodingKeys: String, CodingKey {
+    case id
+    case name
+    case createdAt = "created_at"
+  }
 }
 
-@Table("wine_variety_styles")
-struct WineVarietyStyleRecord: Codable, Hashable {
-  @Column("wine_variety_id") var wineVarietyID: UUID
-  @Column("wine_style_id") var wineStyleID: UUID
-  @Column("created_at") var createdAt: Date
+struct WineVarietyStyleRecord: Codable, Hashable, Sendable {
+  var wineVarietyID: UUID
+  var wineStyleID: UUID
+  var createdAt: Date
+
+  enum CodingKeys: String, CodingKey {
+    case wineVarietyID = "wine_variety_id"
+    case wineStyleID = "wine_style_id"
+    case createdAt = "created_at"
+  }
 }
 
-@Table("wine_region_types")
-struct WineRegionTypeRecord: Codable, Identifiable, Hashable {
+struct WineRegionTypeRecord: Codable, Identifiable, Hashable, Sendable {
   var id: UUID
   var code: String
   var name: String
-  @Column("created_at") var createdAt: Date
+  var createdAt: Date
+
+  enum CodingKeys: String, CodingKey {
+    case id
+    case code
+    case name
+    case createdAt = "created_at"
+  }
 }
 
-@Table("wine_regions")
-struct WineRegionRecord: Codable, Identifiable, Hashable {
+struct WineRegionRecord: Codable, Identifiable, Hashable, Sendable {
   var id: UUID
-  @Column("parent_region_id") var parentRegionID: UUID?
-  @Column("wine_region_type_id") var wineRegionTypeID: UUID
+  var parentRegionID: UUID?
+  var wineRegionTypeID: UUID
   var name: String
-  @Column("created_at") var createdAt: Date
+  var createdAt: Date
+
+  enum CodingKeys: String, CodingKey {
+    case id
+    case parentRegionID = "parent_region_id"
+    case wineRegionTypeID = "wine_region_type_id"
+    case name
+    case createdAt = "created_at"
+  }
 }
 
-@Table("event_question_correct_answers")
-struct EventQuestionCorrectAnswerRecord: Codable, Identifiable, Hashable {
+struct EventQuestionCorrectAnswerRecord: Codable, Identifiable, Hashable, Sendable {
   var id: UUID
-  @Column("event_question_id") var eventQuestionID: UUID
-  @Column("created_at") var createdAt: Date
+  var eventQuestionID: UUID
+  var createdAt: Date
+
+  enum CodingKeys: String, CodingKey {
+    case id
+    case eventQuestionID = "event_question_id"
+    case createdAt = "created_at"
+  }
 }
 
-@Table("event_question_correct_answer_revisions")
-struct EventQuestionCorrectAnswerRevisionRecord: Codable, Identifiable, Hashable {
+struct EventQuestionCorrectAnswerRevisionRecord: Codable, Identifiable, Hashable, Sendable {
   var id: UUID
-  @Column("event_question_correct_answer_id") var eventQuestionCorrectAnswerID: UUID
-  @Column("wine_region_id") var wineRegionID: UUID?
+  var eventQuestionCorrectAnswerID: UUID
+  var wineRegionID: UUID?
   var vintage: Int?
-  @Column("alcohol_by_volume") var alcoholByVolume: Double?
-  @Column("created_at") var createdAt: Date
+  var alcoholByVolume: Double?
+  var createdAt: Date
+
+  enum CodingKeys: String, CodingKey {
+    case id
+    case eventQuestionCorrectAnswerID = "event_question_correct_answer_id"
+    case wineRegionID = "wine_region_id"
+    case vintage
+    case alcoholByVolume = "alcohol_by_volume"
+    case createdAt = "created_at"
+  }
 }
 
-@Table("event_question_correct_answer_revision_varieties")
-struct EventQuestionCorrectAnswerVarietyRecord: Codable, Hashable {
-  @Column("event_question_correct_answer_revision_id")
+struct EventQuestionCorrectAnswerVarietyRecord: Codable, Hashable, Sendable {
   var eventQuestionCorrectAnswerRevisionID: UUID
-  @Column("wine_variety_id") var wineVarietyID: UUID
-  @Column("created_at") var createdAt: Date
+  var wineVarietyID: UUID
+  var createdAt: Date
+
+  enum CodingKeys: String, CodingKey {
+    case eventQuestionCorrectAnswerRevisionID = "event_question_correct_answer_revision_id"
+    case wineVarietyID = "wine_variety_id"
+    case createdAt = "created_at"
+  }
 }
 
-@Table("event_question_responses")
-struct EventQuestionResponseRecord: Codable, Identifiable, Hashable {
+struct EventQuestionResponseRecord: Codable, Identifiable, Hashable, Sendable {
   var id: UUID
-  @Column("event_question_id") var eventQuestionID: UUID
-  @Column("user_id") var userID: UUID
-  @Column("created_at") var createdAt: Date
+  var eventQuestionID: UUID
+  var userID: UUID
+  var createdAt: Date
+
+  enum CodingKeys: String, CodingKey {
+    case id
+    case eventQuestionID = "event_question_id"
+    case userID = "user_id"
+    case createdAt = "created_at"
+  }
 }
 
-@Table("event_question_response_revisions")
-struct EventQuestionResponseRevisionRecord: Codable, Identifiable, Hashable {
+struct EventQuestionResponseRevisionRecord: Codable, Identifiable, Hashable, Sendable {
   var id: UUID
-  @Column("event_question_response_id") var eventQuestionResponseID: UUID
-  @Column("wine_region_id") var wineRegionID: UUID?
+  var eventQuestionResponseID: UUID
+  var wineRegionID: UUID?
   var vintage: Int?
-  @Column("alcohol_by_volume") var alcoholByVolume: Double?
+  var alcoholByVolume: Double?
   var note: String?
-  @Column("submitted_at") var submittedAt: Date
+  var submittedAt: Date
+
+  enum CodingKeys: String, CodingKey {
+    case id
+    case eventQuestionResponseID = "event_question_response_id"
+    case wineRegionID = "wine_region_id"
+    case vintage
+    case alcoholByVolume = "alcohol_by_volume"
+    case note
+    case submittedAt = "submitted_at"
+  }
 }
 
-@Table("event_question_response_revision_varieties")
-struct EventQuestionResponseVarietyRecord: Codable, Hashable {
-  @Column("event_question_response_revision_id") var eventQuestionResponseRevisionID: UUID
-  @Column("wine_variety_id") var wineVarietyID: UUID
-  @Column("created_at") var createdAt: Date
+struct EventQuestionResponseVarietyRecord: Codable, Hashable, Sendable {
+  var eventQuestionResponseRevisionID: UUID
+  var wineVarietyID: UUID
+  var createdAt: Date
+
+  enum CodingKeys: String, CodingKey {
+    case eventQuestionResponseRevisionID = "event_question_response_revision_id"
+    case wineVarietyID = "wine_variety_id"
+    case createdAt = "created_at"
+  }
+}
+
+extension EventRecord: DatabaseRecord { static let table = "events" }
+extension EventRevisionRecord: DatabaseRecord { static let table = "event_revisions" }
+extension EventParticipantRecord: DatabaseRecord { static let table = "event_participants" }
+extension EventQuestionRecord: DatabaseRecord { static let table = "event_questions" }
+extension EventQuestionRevisionRecord: DatabaseRecord {
+  static let table = "event_question_revisions"
+}
+extension EventRegionScoreRuleRecord: DatabaseRecord {
+  static let table = "event_region_score_rules"
+}
+extension WineStyleRecord: DatabaseRecord { static let table = "wine_styles" }
+extension WineVarietyRecord: DatabaseRecord { static let table = "wine_varieties" }
+extension WineVarietyStyleRecord: DatabaseRecord { static let table = "wine_variety_styles" }
+extension WineRegionTypeRecord: DatabaseRecord { static let table = "wine_region_types" }
+extension WineRegionRecord: DatabaseRecord { static let table = "wine_regions" }
+extension EventQuestionCorrectAnswerRecord: DatabaseRecord {
+  static let table = "event_question_correct_answers"
+}
+extension EventQuestionCorrectAnswerRevisionRecord: DatabaseRecord {
+  static let table = "event_question_correct_answer_revisions"
+}
+extension EventQuestionCorrectAnswerVarietyRecord: DatabaseRecord {
+  static let table = "event_question_correct_answer_revision_varieties"
+}
+extension EventQuestionResponseRecord: DatabaseRecord {
+  static let table = "event_question_responses"
+}
+extension EventQuestionResponseRevisionRecord: DatabaseRecord {
+  static let table = "event_question_response_revisions"
+}
+extension EventQuestionResponseVarietyRecord: DatabaseRecord {
+  static let table = "event_question_response_revision_varieties"
+}
+
+extension EventRecord.Visibility: PostgresCellConvertible {
+  init(postgresRepresentation value: String) throws {
+    guard let parsed = Self(rawValue: value) else {
+      throw AppError(status: .internalServerError, code: "invalid_visibility")
+    }
+    self = parsed
+  }
+}
+extension EventParticipantRecord.Status: PostgresCellConvertible {
+  init(postgresRepresentation value: String) throws {
+    guard let parsed = Self(rawValue: value) else {
+      throw AppError(status: .internalServerError, code: "invalid_status")
+    }
+    self = parsed
+  }
 }

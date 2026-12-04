@@ -1,327 +1,290 @@
-import AsyncHTTPClient
 import Configuration
 import Crypto
-import EmailService
 import Foundation
-import HTTPClient
-import Hummingbird
-import Images
-import JWTKit
+import Garuda
+import GarudaPostgres
+import GarudaRedis
 import Logging
-import NIOSSL
+import Metrics
 import OTel
-import OpenAPIHummingbird
-import PostgreSQL
 import ServiceLifecycle
 import Synchronization
-import Valkey
+import Tracing
 import WebAuthn
 
-// LoggingSystem / MetricsSystem / InstrumentationSystem (called transitively
-// from OTel.bootstrap) can only be bootstrapped once per process. The test
-// suite calls buildApplication multiple times, so the first call performs the
-// real bootstrap and subsequent calls return a no-op Service that just waits
-// for graceful shutdown. Production only ever calls buildApplication once.
-private let observabilityBootstrapped: Mutex<Bool> = .init(false)
+private let observabilityBootstrapped = Mutex(false)
+
+struct ManagedObservabilityService: Sendable {
+  private let group: ServiceGroup
+  private let task: Task<Void, any Error>
+
+  init(service: any Service) {
+    // ServiceGroup logs raw service errors; the shutdown boundary below logs only their types.
+    let logger = Logger(label: "VinoGuessr.ObservabilityLifecycle") { _ in SwiftLogNoOpLogHandler()
+    }
+    var configuration = ServiceGroupConfiguration(
+      services: [
+        ServiceGroupConfiguration.ServiceConfiguration(
+          service: service, serviceName: "observability")
+      ],
+      logger: logger)
+    // Garuda's 8 s drain plus 1 s grace and 500 ms cancellation fit Cloud Run's 10 s window.
+    configuration.maximumGracefulShutdownDuration = .seconds(1)
+    // ServiceGroup deliberately terminates the process if the SDK also ignores cancellation.
+    configuration.maximumCancellationDuration = .milliseconds(500)
+    let group = ServiceGroup(configuration: configuration)
+    self.group = group
+    self.task = Task { try await group.run() }
+  }
+
+  func shutdown() async throws {
+    // Direct cancellation skips the SDK's final metrics tick and flush.
+    await group.triggerGracefulShutdown()
+    try await task.value
+  }
+}
 
 struct OTPSecretKeyConfigurationError: Error, CustomStringConvertible {
-  var description: String {
-    "OTP secret key must be valid Base64"
-  }
-}
-
-struct DatabaseService: Service {
-  let database: PostgreSQL.Database
-
-  func run() async throws {
-    do {
-      try await gracefulShutdown()
-    } catch {
-      await database.close()
-      throw error
-    }
-    await database.close()
-  }
-}
-
-private struct AlreadyBootstrappedObservabilityService: Service {
-  func run() async throws {
-    try await gracefulShutdown()
-  }
+  var description: String { "OTP secret key must be valid Base64" }
 }
 
 func buildApplication(
   _ arguments: some AppArguments,
   cloudflareImagesClient: (any CloudflareImagesClientProtocol)? = nil,
-  emailService: (any EmailServiceProtocol)? = nil,
-  webAuthn: (any WebAuthnProtocol)? = nil
-) async throws -> some ApplicationProtocol {
+  emailService: (any EmailServiceProtocol)? = nil, webAuthn: (any WebAuthnProtocol)? = nil
+) async throws -> Application {
   let config = ConfigReader(providers: [EnvironmentVariablesProvider()])
-
-  let logLevel =
-    arguments.logLevel ?? config.string(forKey: "log.level").flatMap { Logger.Level(rawValue: $0) }
-    ?? .debug
-
-  // Bootstrap OTel before constructing any Logger: swift-log's `Logger(label:)`
-  // captures the LogHandler factory at init time, so a Logger created earlier
-  // would silently keep the default StreamLogHandler instead of OTel's handler.
-  let observability: any Service = try observabilityBootstrapped.withLock { wasBootstrapped in
-    if wasBootstrapped {
-      return AlreadyBootstrappedObservabilityService()
-    }
-    // Only flip the flag once OTel.bootstrap has actually returned a service.
-    // If it throws, leave the flag false so the next attempt can retry.
+  let database = try makeDatabase(arguments: arguments, config: config)
+  let cache = try makeCache(arguments: arguments, config: config)
+  let jwtConfiguration = try makeJWTConfiguration(config: config)
+  let privateData = try config.requiredString(forKey: "eddsa.private.key")
+  guard let bytes = Data(base64Encoded: privateData) else {
+    throw AppError(status: .internalServerError, code: "invalid_signing_key")
+  }
+  let keys = try makeJWTKeys(rawPrivateKey: bytes, configuration: jwtConfiguration)
+  let auth = try AuthenticationService(
+    database: database, cache: cache, jwtKeys: keys, jwtConfiguration: jwtConfiguration,
+    webAuthn: webAuthn ?? LiveWebAuthn(manager: try makeWebAuth(config: config)),
+    emailService: emailService
+      ?? CloudflareEmailService(
+        accountID: try config.requiredString(forKey: "cloudflare.account.id"),
+        apiToken: try config.requiredString(forKey: "cloudflare.api.token")),
+    otpSecretKey: try makeOTPSecretKey(config: config),
+    rateLimit: try makeRateLimitConfig(arguments: arguments, config: config))
+  let images =
+    try cloudflareImagesClient
+    ?? CloudflareImagesClient(
+      accountID: config.requiredString(forKey: "cloudflare.account.id"),
+      apiToken: config.requiredString(forKey: "cloudflare.api.token"))
+  let observability: (any Service)? = try observabilityBootstrapped.withLock { bootstrapped in
+    guard !bootstrapped else { return nil }
     let service = try OTel.bootstrap(
-      configuration: makeOTelConfiguration(
-        arguments: arguments,
-        config: config,
-        logLevel: logLevel
-      )
-    )
-    wasBootstrapped = true
+      configuration: makeOTelConfiguration(arguments: arguments, config: config))
+    bootstrapped = true
     return service
   }
-
   var logger = Logger(label: "VinoGuessr")
-  logger.logLevel = logLevel
-
-  let cache = try makeCache(
-    arguments: arguments,
-    config: config,
-    logger: logger
-  )
-
-  let databaseClient = try await makeDatabase(
-    arguments: arguments,
-    config: config,
-    logger: logger
-  )
-
-  let router = Router(context: AppRequestContext.self)
-
-  let jwtKeyCollection = JWTKeyCollection()
-  let privateKey = try EdDSA.PrivateKey(
-    d: config.requiredString(forKey: "eddsa.private.key"),
-    curve: .ed25519
-  )
-
-  await jwtKeyCollection.add(eddsa: privateKey)
-  let jwtConfiguration = try makeJWTConfiguration(config: config)
-
-  let api = try API(
-    cache: cache,
-    database: databaseClient,
-    cloudflareImagesClient: cloudflareImagesClient ?? makeCloudflareImagesClient(config: config),
-    jwtKeyCollection: jwtKeyCollection,
-    jwtConfiguration: jwtConfiguration,
-    webAuthn: webAuthn ?? LiveWebAuthn(manager: makeWebAuth(config: config)),
-    appleAppSiteAssociation: makeAppleAppSiteAssociation(config: config),
-    emailService: emailService ?? makeCloudflareEmailService(config: config),
-    otpSecretKey: makeOTPSecretKey(config: config)
-  )
-
-  router.add(
-    middleware: TracingMiddleware(
-      redactingQueryParameters: [
-        "challenge",
-        "email",
-        "otp",
-        "password",
-        "refreshToken",
-        "token",
-      ]
-    )
-  )
-  router.add(middleware: ErrorLoggingMiddleware())
-  router.add(middleware: MetricsMiddleware())
-  router.add(middleware: LogRequestsMiddleware(.info))
-  addStaticFileMiddleware(to: router, env: arguments.env)
-
-  let apiRouter =
-    router
-    .group()
-    .add(
-      middleware: UserTokenMiddleware(
-        jwtKeyCollection: jwtKeyCollection,
-        jwtConfiguration: jwtConfiguration
-      )
-    )
-    .add(
-      middleware: RateLimitMiddleware(
-        cache: cache,
-        config: try makeRateLimitConfig(arguments: arguments, config: config)
-      )
-    )
-    .add(middleware: OpenAPIRequestContextMiddleware())
-
-  try api.registerHandlers(on: apiRouter, middlewares: [PasskeyRequestMiddleware()])
-
-  let app = Application(
-    router: router,
-    configuration: .init(
-      address: .hostname(arguments.hostname, port: arguments.port)
-    ),
-    services: [
-      observability,
-      DatabaseService(database: databaseClient),
-      cache,
-    ],
-    logger: logger
-  )
-
+  logger.logLevel = arguments.logLevel ?? .info
+  let business = BusinessService(
+    database: database, cache: cache, cloudflareImagesClient: images, logger: logger)
+  let app = try makeApplication(
+    authentication: auth, business: business,
+    association: try makeAppleAppSiteAssociation(config: config))
+  if let observability {
+    app.state { _ in
+      ManagedObservabilityService(service: observability)
+    } shutdown: { state in
+      do { try await state.shutdown() } catch is CancellationError {} catch {
+        business.logger.critical(
+          "Observability service failed",
+          metadata: AppLogMetadata.make(eventName: "observability.failed", error: error))
+      }
+    }
+  }
+  app.tracing { _ in SanitizingTracer(base: InstrumentationSystem.tracer) }
+  app.onResponse { completed in
+    let dimensions = [
+      ("http.route", completed.route ?? "unmatched"), ("http.request.method", completed.method),
+      ("http.response.status_code", String(completed.status)),
+    ]
+    Counter(label: "http.server.request.count", dimensions: dimensions).increment()
+    Timer(
+      label: "http.server.request.duration", dimensions: dimensions, preferredDisplayUnit: .seconds
+    ).recordNanoseconds(Int64(completed.microseconds) * 1000)
+    business.logger.info(
+      "Request completed",
+      metadata: [
+        "http.route": .string(completed.route ?? "unmatched"),
+        "http.request.method": .string(completed.method),
+        "http.response.status_code": .string(String(completed.status)),
+      ])
+  }
+  app.onShardStop { _ in
+    database.close()
+    cache.close()
+  }
   return app
 }
 
-func addStaticFileMiddleware(
-  to router: Router<AppRequestContext>,
-  env: EnvironmentLevel
-) {
-  router.add(middleware: FileMiddleware("public", searchForIndexHtml: true))
-
-  switch env {
-  case .develop:
-    router.add(middleware: FileMiddleware("playground", searchForIndexHtml: true))
-  case .production:
-    // The playground runs passkey ceremonies with its own origin, but production only accepts
-    // https://vinoguessr.com (ADR-0005), so on api.vinoguessr.com it would be a sign-in page
-    // that can never succeed.
-    break
+func makeApplication(
+  authentication: AuthenticationService, business: BusinessService,
+  association: AppleAppSiteAssociation
+) throws -> Application {
+  let app = Application()
+  app.use { _, response, next in
+    do { try await next() } catch let error as AppError {
+      try response.send(
+        status: error.status,
+        json: Components.Schemas.APIError(error: error.code, message: error.message))
+    } catch let error as any ResponseError {
+      try response.send(
+        status: error.status,
+        json: Components.Schemas.APIError(
+          error: error.status == .contentTooLarge ? "payload_too_large" : "invalid_request",
+          message: nil))
+    } catch {
+      try response.send(
+        status: .badRequest, json: Components.Schemas.APIError(error: "bad_request", message: nil))
+    }
   }
+  authentication.installAuthentication(on: app)
+  registerAuthenticationRoutes(app: app, service: authentication)
+  registerBusinessRoutes(on: app, service: business, association: association)
+  app.describeRoutes { operation in
+    operation.response(.badRequest, "Bad request", json: Components.Schemas.APIError.self)
+      .response(.notFound, "Not found", json: Components.Schemas.APIError.self)
+      .response(.tooManyRequests, "Rate limit exceeded", json: Components.Schemas.APIError.self)
+  }
+  let document = Array(try generatedOpenAPI(app).utf8)
+  app.get("/documents/openapi.json") { () in Bytes(document, contentType: "application/json") }
+    .hidden()
+  app.swaggerUI(path: "/documents", openAPIPath: "/documents/openapi.json")
+  return app
 }
 
-func makeRateLimitConfig(
-  arguments: some AppArguments,
-  config: ConfigReader
-) throws -> RateLimitConfig {
-  let config = config.scoped(to: "ratelimit")
-  return try RateLimitConfig(
-    durationSeconds: arguments.rateLimitDurationSeconds
-      ?? config.requiredInt(forKey: "duration.seconds"),
-    ipAddressMaxCount: arguments.rateLimitIPAddressMaxCount
-      ?? config.requiredInt(forKey: "ip.address.max.count"),
-    userTokenMaxCount: arguments.rateLimitUserTokenMaxCount
-      ?? config.requiredInt(forKey: "user.token.max.count"),
-    authenticationEndpointMaxCount: arguments.rateLimitAuthenticationEndpointMaxCount
-      ?? config.int(forKey: "authentication.endpoint.max.count")
-      ?? 30
-  )
+let apiInfo = OpenAPIInfo(title: "VinoGuessr API", version: "1.0.0")
+
+func makeOfflineApplication() throws -> Application {
+  var pg = PostgresConfiguration(host: "127.0.0.1", user: "offline", password: "")
+  pg.tls = .disable
+  var redis = RedisConfiguration(host: "127.0.0.1")
+  redis.tls = .disable
+  let database = PostgresPool(pg)
+  let cache = RedisPool(redis)
+  let configuration = JWTConfiguration(issuer: "vinoguessr-api", audience: "vinoguessr-app")
+  let auth = AuthenticationService(
+    database: database, cache: cache, jwtKeys: try JWTKeys([JWTKey.generate(.EdDSA)]),
+    jwtConfiguration: configuration,
+    webAuthn: LiveWebAuthn(
+      manager: WebAuthnManager(
+        configuration: .init(
+          relyingPartyID: "localhost", relyingPartyName: "Offline schema",
+          relyingPartyOrigin: "http://localhost:8080"))),
+    emailService: CloudflareEmailService(accountID: "", apiToken: ""),
+    otpSecretKey: SymmetricKey(size: .bits256))
+  let business = BusinessService(
+    database: database, cache: cache,
+    cloudflareImagesClient: CloudflareImagesClient(accountID: "", apiToken: ""),
+    logger: Logger(label: "OpenAPI"))
+  return try makeApplication(
+    authentication: auth, business: business,
+    association: .init(
+      webcredentials: .init(apps: []), appclips: .init(apps: []), applinks: .init(details: [])))
+}
+
+func makeRateLimitConfig(arguments: some AppArguments, config: ConfigReader) throws
+  -> AuthenticationRateLimit
+{
+  let result = AuthenticationRateLimit(
+    durationSeconds: arguments.rateLimitDurationSeconds ?? config.int(
+      forKey: "ratelimit.duration.seconds") ?? 60,
+    ipAddressMaxCount: arguments.rateLimitIPAddressMaxCount ?? config.int(
+      forKey: "ratelimit.ip.address.max.count") ?? 300,
+    userTokenMaxCount: arguments.rateLimitUserTokenMaxCount ?? config.int(
+      forKey: "ratelimit.user.token.max.count") ?? 300,
+    authenticationEndpointMaxCount: arguments.rateLimitAuthenticationEndpointMaxCount ?? config.int(
+      forKey: "ratelimit.authentication.endpoint.max.count") ?? 30)
+  guard result.durationSeconds > 0, result.ipAddressMaxCount > 0, result.userTokenMaxCount > 0,
+    result.authenticationEndpointMaxCount > 0
+  else { throw AppError(status: .internalServerError, code: "invalid_rate_limit_configuration") }
+  return result
 }
 
 func makeJWTConfiguration(config: ConfigReader) throws -> JWTConfiguration {
-  try JWTConfiguration(
+  try .init(
     issuer: config.requiredString(forKey: "jwt.issuer"),
-    audience: config.requiredString(forKey: "jwt.audience"),
-  )
+    audience: config.requiredString(forKey: "jwt.audience"))
 }
 
-func makeCache(
-  arguments: some AppArguments,
-  config: ConfigReader,
-  logger: Logger
-) throws -> ValkeyClient {
-  let valkeyAuthentication: ValkeyClientConfiguration.Authentication? =
-    switch arguments.env {
-    case .develop:
-      nil
-    case .production:
-      try ValkeyClientConfiguration.Authentication(
-        username: config.requiredString(forKey: "valkey.username"),
-        password: config.requiredString(forKey: "valkey.password")
-      )
-    }
-
-  let valkeyTLS: ValkeyClientConfiguration.TLS =
-    switch arguments.env {
-    case .develop:
-      .disable
-    case .production:
-      try .enable(
-        .clientDefault,
-        tlsServerName: config.requiredString(forKey: "valkey.hostname")
-      )
-    }
-
-  return try ValkeyClient(
-    .hostname(config.requiredString(forKey: "valkey.hostname")),
-    configuration: .init(
-      authentication: valkeyAuthentication,
-      tls: valkeyTLS
-    ),
-    logger: logger
-  )
+func makeDatabase(arguments: some AppArguments, config: ConfigReader, logger: Logger? = nil) throws
+  -> PostgresPool
+{
+  let c = config.scoped(to: "postgres")
+  guard let port = UInt16(exactly: c.int(forKey: "port") ?? 5432), port > 0 else {
+    throw AppError(status: .internalServerError, code: "invalid_database_port")
+  }
+  var configuration = try PostgresConfiguration(
+    host: c.requiredString(forKey: "hostname"), port: port, user: c.requiredString(forKey: "user"),
+    password: c.requiredString(forKey: "password"), database: c.requiredString(forKey: "db"))
+  configuration.tls = arguments.env == .production ? .require : .disable
+  configuration.tracer = SafeDatabaseTracer()
+  let maximum = config.int(forKey: "postgres.max.connections") ?? 8
+  guard maximum > 0 else {
+    throw AppError(status: .internalServerError, code: "invalid_database_pool_size")
+  }
+  return PostgresPool(configuration, maxConnections: maximum)
 }
-
-func makeDatabase(
-  arguments: some AppArguments,
-  config: ConfigReader,
-  logger: Logger
-) async throws -> PostgreSQL.Database {
-  let postgresTLS: PostgreSQL.Configuration.TLS =
-    switch arguments.env {
-    case .develop:
-      .disabled
-    case .production:
-      .verified
-    }
-  let config = config.scoped(to: "postgres")
-  let configuration = try PostgreSQL.Configuration(
-    host: config.requiredString(forKey: "hostname"),
-    user: config.requiredString(forKey: "user"),
-    password: config.requiredString(forKey: "password"),
-    database: config.requiredString(forKey: "db"),
-    tls: postgresTLS
-  )
-  return try PostgreSQL.Database(configuration: configuration)
+func makeCache(arguments: some AppArguments, config: ConfigReader) throws -> RedisPool {
+  guard let port = UInt16(exactly: config.int(forKey: "valkey.port") ?? 6379), port > 0 else {
+    throw AppError(status: .internalServerError, code: "invalid_cache_port")
+  }
+  var configuration = try RedisConfiguration(
+    host: config.requiredString(forKey: "valkey.hostname"), port: port)
+  configuration.tls = arguments.env == .production ? .require : .disable
+  configuration.tracer = SafeDatabaseTracer()
+  if arguments.env == .production {
+    configuration.username = try config.requiredString(forKey: "valkey.username")
+    configuration.password = try config.requiredString(forKey: "valkey.password")
+  }
+  let maximum = config.int(forKey: "valkey.max.connections") ?? 8
+  guard maximum > 0 else {
+    throw AppError(status: .internalServerError, code: "invalid_cache_pool_size")
+  }
+  return RedisPool(configuration, maxConnections: maximum)
 }
-
 func makeWebAuth(config: ConfigReader) throws -> WebAuthnManager {
-  let config = config.scoped(to: "relying.party")
-
-  return try WebAuthnManager(
+  let c = config.scoped(to: "relying.party")
+  return try .init(
     configuration: .init(
-      relyingPartyID: config.requiredString(forKey: "id"),
-      relyingPartyName: config.requiredString(forKey: "name"),
-      relyingPartyOrigin: config.requiredString(forKey: "origin")
-    )
-  )
+      relyingPartyID: c.requiredString(forKey: "id"),
+      relyingPartyName: c.requiredString(forKey: "name"),
+      relyingPartyOrigin: c.requiredString(forKey: "origin")))
 }
-
 func makeAppleAppSiteAssociation(config: ConfigReader) throws -> AppleAppSiteAssociation {
-  try AppleAppSiteAssociation(
+  try .init(
     webcredentials: .init(apps: [config.requiredString(forKey: "apple.app.id")]),
-    appclips: .init(apps: []),
-    applinks: .init(details: [])
-  )
+    appclips: .init(apps: []), applinks: .init(details: []))
 }
-
 func makeOTPSecretKey(config: ConfigReader) throws -> SymmetricKey {
-  let secretKey = try config.requiredString(forKey: "otp.secret.key")
-  guard let secretKeyData = Data(base64Encoded: secretKey) else {
+  guard let data = Data(base64Encoded: try config.requiredString(forKey: "otp.secret.key")) else {
     throw OTPSecretKeyConfigurationError()
   }
-  return SymmetricKey(data: secretKeyData)
+  return SymmetricKey(data: data)
 }
 
-func makeCloudflareEmailService(
-  config: ConfigReader
-) throws -> EmailService.Client<AsyncHTTPClient.HTTPClient> {
-  let config = config.scoped(to: "cloudflare")
-  return try .init(
-    accountId: config.requiredString(forKey: "account.id"),
-    apiToken: config.requiredString(forKey: "api.token"),
-    httpClient: .asyncHTTPClient(.shared)
-  )
-}
-
-func makeCloudflareImagesClient(
-  config: ConfigReader
-) throws -> any CloudflareImagesClientProtocol {
-  let config = config.scoped(to: "cloudflare")
-  return CloudflareImagesClient(
-    client: Images.Client(
-      accountId: try config.requiredString(forKey: "account.id"),
-      apiToken: try config.requiredString(forKey: "api.token"),
-      httpClient: .asyncHTTPClient(.shared)
-    )
-  )
+func makeJWTKeys(rawPrivateKey: Data, configuration: JWTConfiguration) throws -> JWTKeys {
+  guard rawPrivateKey.count == 32 else {
+    throw AppError(status: .internalServerError, code: "invalid_signing_key")
+  }
+  // Garuda imports private Ed25519 keys as PEM; RFC 8410 section 10.3 defines this PKCS#8 wrapper.
+  let prefix: [UInt8] = [
+    0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
+  ]
+  let encoded = Data(prefix + rawPrivateKey).base64EncodedString()
+  let pem = "-----BEGIN PRIVATE KEY-----\n" + encoded + "\n-----END PRIVATE KEY-----\n"
+  return try JWTKeys(
+    [JWTKey.pem(pem, algorithm: .EdDSA)],
+    validation: JWTValidation(
+      issuer: configuration.issuer, audience: configuration.audience, leewaySeconds: 0,
+      requireExpiration: true))
 }

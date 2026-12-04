@@ -1,0 +1,3949 @@
+{
+  "components" : {
+    "schemas" : {
+      "APIError" : {
+        "properties" : {
+          "error" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "error"
+        ],
+        "type" : "object"
+      },
+      "AppClips" : {
+        "properties" : {
+          "apps" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "apps"
+        ],
+        "type" : "object"
+      },
+      "AppleAppSiteAssociation" : {
+        "properties" : {
+          "appclips" : {
+            "$ref" : "#/components/schemas/AppClips"
+          },
+          "applinks" : {
+            "$ref" : "#/components/schemas/AppLinks"
+          },
+          "webcredentials" : {
+            "$ref" : "#/components/schemas/Webcredentials"
+          }
+        },
+        "required" : [
+          "webcredentials",
+          "appclips",
+          "applinks"
+        ],
+        "type" : "object"
+      },
+      "AppLinks" : {
+        "properties" : {
+          "details" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Detail"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "details"
+        ],
+        "type" : "object"
+      },
+      "AssertionRequest" : {
+        "properties" : {
+          "authenticatorAttachment" : {
+            "type" : "string"
+          },
+          "challenge" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "rawId" : {
+            "type" : "string"
+          },
+          "response" : {
+            "$ref" : "#/components/schemas/AssertionResponse"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "challenge",
+          "id",
+          "rawId",
+          "type",
+          "response"
+        ],
+        "type" : "object"
+      },
+      "AssertionResponse" : {
+        "properties" : {
+          "authenticatorData" : {
+            "type" : "string"
+          },
+          "clientDataJSON" : {
+            "type" : "string"
+          },
+          "signature" : {
+            "type" : "string"
+          },
+          "userHandle" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "clientDataJSON",
+          "authenticatorData",
+          "signature"
+        ],
+        "type" : "object"
+      },
+      "AttestationResponse" : {
+        "properties" : {
+          "attestationObject" : {
+            "type" : "string"
+          },
+          "clientDataJSON" : {
+            "type" : "string"
+          },
+          "transports" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "clientDataJSON",
+          "attestationObject"
+        ],
+        "type" : "object"
+      },
+      "CreateEventQuestionCorrectAnswerRequest" : {
+        "properties" : {
+          "alcoholByVolume" : {
+            "format" : "double",
+            "maximum" : 100,
+            "minimum" : 0,
+            "type" : "number"
+          },
+          "vintage" : {
+            "format" : "int32",
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "wineRegionID" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "wineVarietyIDs" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array",
+            "uniqueItems" : true
+          }
+        },
+        "required" : [
+          "wineVarietyIDs"
+        ],
+        "type" : "object"
+      },
+      "CreateEventQuestionRequest" : {
+        "properties" : {
+          "imageID" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "questionNumber" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "questionNumber"
+        ],
+        "type" : "object"
+      },
+      "CreateEventQuestionResponseRequest" : {
+        "properties" : {
+          "alcoholByVolume" : {
+            "format" : "double",
+            "maximum" : 100,
+            "minimum" : 0,
+            "type" : "number"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "vintage" : {
+            "format" : "int32",
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "wineRegionID" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "wineVarietyIDs" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array",
+            "uniqueItems" : true
+          }
+        },
+        "required" : [
+          "wineVarietyIDs"
+        ],
+        "type" : "object"
+      },
+      "CreateEventRegionScoreRuleRequest" : {
+        "properties" : {
+          "points" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "wineRegionTypeID" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "wineRegionTypeID",
+          "points"
+        ],
+        "type" : "object"
+      },
+      "CreateEventRequest" : {
+        "properties" : {
+          "answersPublishedAt" : {
+            "format" : "double",
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "body" : {
+            "type" : "string"
+          },
+          "canceledAt" : {
+            "format" : "double",
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "capacity" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "entryFee" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "eventPeriod" : {
+            "$ref" : "#/components/schemas/DateTimePeriod"
+          },
+          "imageID" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "publishedAt" : {
+            "format" : "double",
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "regionScoreRules" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CreateEventRegionScoreRuleRequest"
+            },
+            "type" : "array"
+          },
+          "registrationPeriod" : {
+            "$ref" : "#/components/schemas/DateTimePeriod"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "venueAddress" : {
+            "$ref" : "#/components/schemas/PostalAddress"
+          },
+          "venueCoordinate" : {
+            "$ref" : "#/components/schemas/GeoCoordinate"
+          },
+          "venueName" : {
+            "type" : "string"
+          },
+          "visibility" : {
+            "enum" : [
+              "public",
+              "unlisted",
+              "private"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "title",
+          "body",
+          "venueName",
+          "venueAddress",
+          "eventPeriod",
+          "visibility"
+        ],
+        "type" : "object"
+      },
+      "CreateImageRequest" : {
+        "properties" : {
+          "imageID" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "imageID"
+        ],
+        "type" : "object"
+      },
+      "CreateImageUploadURLResponse" : {
+        "properties" : {
+          "imageID" : {
+            "type" : "string"
+          },
+          "uploadURL" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "imageID",
+          "uploadURL"
+        ],
+        "type" : "object"
+      },
+      "CreateUserProfileRequest" : {
+        "properties" : {
+          "imageID" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "maxLength" : 100,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "name"
+        ],
+        "type" : "object"
+      },
+      "DateTimePeriod" : {
+        "properties" : {
+          "endsAt" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "startsAt" : {
+            "format" : "double",
+            "type" : "number"
+          }
+        },
+        "required" : [
+          "startsAt",
+          "endsAt"
+        ],
+        "type" : "object"
+      },
+      "Detail" : {
+        "properties" : {
+          "appIdDs" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "components" : {
+            "items" : {
+
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "appIdDs",
+          "components"
+        ],
+        "type" : "object"
+      },
+      "Email" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "email" : {
+            "format" : "email",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "email",
+          "createdAt"
+        ],
+        "type" : "object"
+      },
+      "EmailQuery" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "email"
+        ],
+        "type" : "object"
+      },
+      "EmailTokenRequest" : {
+        "properties" : {
+          "challenge" : {
+            "type" : "string"
+          },
+          "email" : {
+            "format" : "email",
+            "type" : "string"
+          },
+          "otp" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "challenge",
+          "email",
+          "otp"
+        ],
+        "type" : "object"
+      },
+      "Event" : {
+        "properties" : {
+          "answersPublishedAt" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "body" : {
+            "type" : "string"
+          },
+          "canceledAt" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "capacity" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "createdAt" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "entryFee" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "eventPeriod" : {
+            "$ref" : "#/components/schemas/DateTimePeriod"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "imageID" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "imageURL" : {
+            "format" : "uri",
+            "type" : "string"
+          },
+          "organizerUserID" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "publishedAt" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "regionScoreRules" : {
+            "items" : {
+              "$ref" : "#/components/schemas/EventRegionScoreRule"
+            },
+            "type" : "array"
+          },
+          "registrationPeriod" : {
+            "$ref" : "#/components/schemas/DateTimePeriod"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "venueAddress" : {
+            "$ref" : "#/components/schemas/PostalAddress"
+          },
+          "venueCoordinate" : {
+            "$ref" : "#/components/schemas/GeoCoordinate"
+          },
+          "venueName" : {
+            "type" : "string"
+          },
+          "visibility" : {
+            "enum" : [
+              "public",
+              "unlisted",
+              "private"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "id",
+          "organizerUserID",
+          "title",
+          "body",
+          "venueName",
+          "venueAddress",
+          "eventPeriod",
+          "visibility",
+          "regionScoreRules",
+          "createdAt"
+        ],
+        "type" : "object"
+      },
+      "EventParticipant" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "eventID" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [
+              "registered",
+              "waitlisted",
+              "canceled",
+              "attended"
+            ],
+            "type" : "string"
+          },
+          "userID" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "id",
+          "eventID",
+          "userID",
+          "status",
+          "createdAt"
+        ],
+        "type" : "object"
+      },
+      "EventQuestion" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "eventID" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "imageID" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "imageURL" : {
+            "format" : "uri",
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "questionNumber" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "id",
+          "eventID",
+          "questionNumber",
+          "createdAt"
+        ],
+        "type" : "object"
+      },
+      "EventQuestionCorrectAnswer" : {
+        "properties" : {
+          "alcoholByVolume" : {
+            "format" : "double",
+            "maximum" : 100,
+            "minimum" : 0,
+            "type" : "number"
+          },
+          "createdAt" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "eventQuestionID" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "vintage" : {
+            "format" : "int32",
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "wineRegionID" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "wineVarietyIDs" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array",
+            "uniqueItems" : true
+          }
+        },
+        "required" : [
+          "id",
+          "eventQuestionID",
+          "wineVarietyIDs",
+          "createdAt"
+        ],
+        "type" : "object"
+      },
+      "EventQuestionResponse" : {
+        "properties" : {
+          "alcoholByVolume" : {
+            "format" : "double",
+            "maximum" : 100,
+            "minimum" : 0,
+            "type" : "number"
+          },
+          "eventQuestionID" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "submittedAt" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "userID" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "vintage" : {
+            "format" : "int32",
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "wineRegionID" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "wineVarietyIDs" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array",
+            "uniqueItems" : true
+          }
+        },
+        "required" : [
+          "id",
+          "eventQuestionID",
+          "userID",
+          "wineVarietyIDs",
+          "submittedAt"
+        ],
+        "type" : "object"
+      },
+      "EventRegionScoreRule" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "points" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "wineRegionTypeID" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "wineRegionTypeID",
+          "points",
+          "createdAt"
+        ],
+        "type" : "object"
+      },
+      "GeoCoordinate" : {
+        "properties" : {
+          "latitude" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "longitude" : {
+            "format" : "double",
+            "type" : "number"
+          }
+        },
+        "required" : [
+          "latitude",
+          "longitude"
+        ],
+        "type" : "object"
+      },
+      "Image" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "imageID" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "id",
+          "imageID",
+          "createdAt"
+        ],
+        "type" : "object"
+      },
+      "Me" : {
+        "properties" : {
+          "emails" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Email"
+            },
+            "type" : "array"
+          },
+          "userID" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "userProfile" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/components/schemas/MeUserProfile"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          }
+        },
+        "required" : [
+          "userID",
+          "userProfile",
+          "emails"
+        ],
+        "type" : "object"
+      },
+      "MeUserProfile" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "imageURL" : {
+            "format" : "uri",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "name",
+          "createdAt"
+        ],
+        "type" : "object"
+      },
+      "Money" : {
+        "properties" : {
+          "currencyCode" : {
+            "type" : "string"
+          },
+          "minorAmount" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "minorAmount",
+          "currencyCode"
+        ],
+        "type" : "object"
+      },
+      "PostalAddress" : {
+        "properties" : {
+          "addressLine1" : {
+            "type" : "string"
+          },
+          "addressLine2" : {
+            "type" : "string"
+          },
+          "administrativeArea" : {
+            "type" : "string"
+          },
+          "countryCode" : {
+            "type" : "string"
+          },
+          "locality" : {
+            "type" : "string"
+          },
+          "postalCode" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "addressLine1",
+          "countryCode"
+        ],
+        "type" : "object"
+      },
+      "RefreshRequest" : {
+        "properties" : {
+          "refreshToken" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "refreshToken"
+        ],
+        "type" : "object"
+      },
+      "RegistrationRequest" : {
+        "properties" : {
+          "challenge" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "rawId" : {
+            "type" : "string"
+          },
+          "response" : {
+            "$ref" : "#/components/schemas/AttestationResponse"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "challenge",
+          "id",
+          "rawId",
+          "type",
+          "response"
+        ],
+        "type" : "object"
+      },
+      "UpdateEventParticipantRequest" : {
+        "properties" : {
+          "status" : {
+            "enum" : [
+              "registered",
+              "waitlisted",
+              "canceled",
+              "attended"
+            ],
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "status"
+        ],
+        "type" : "object"
+      },
+      "User" : {
+        "properties" : {
+          "email" : {
+            "format" : "email",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "id"
+        ],
+        "type" : "object"
+      },
+      "UserProfile" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "imageURL" : {
+            "format" : "uri",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "userID" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "userID",
+          "name",
+          "createdAt"
+        ],
+        "type" : "object"
+      },
+      "UserToken" : {
+        "properties" : {
+          "refreshToken" : {
+            "type" : "string"
+          },
+          "refreshTokenExpiredDate" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "token" : {
+            "type" : "string"
+          },
+          "tokenExpiredDate" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "userID" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "userID",
+          "token",
+          "tokenExpiredDate",
+          "refreshToken",
+          "refreshTokenExpiredDate"
+        ],
+        "type" : "object"
+      },
+      "VerifyEmailRequest" : {
+        "properties" : {
+          "email" : {
+            "format" : "email",
+            "type" : "string"
+          },
+          "otp" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "email",
+          "otp"
+        ],
+        "type" : "object"
+      },
+      "Webcredentials" : {
+        "properties" : {
+          "apps" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "apps"
+        ],
+        "type" : "object"
+      },
+      "WineRegion" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "parentRegionID" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "wineRegionTypeID" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "id",
+          "wineRegionTypeID",
+          "name"
+        ],
+        "type" : "object"
+      },
+      "WineRegionType" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "id",
+          "code",
+          "name"
+        ],
+        "type" : "object"
+      },
+      "WineStyle" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "id",
+          "code",
+          "name"
+        ],
+        "type" : "object"
+      },
+      "WineVariety" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "wineStyleIDs" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "id",
+          "name",
+          "wineStyleIDs"
+        ],
+        "type" : "object"
+      }
+    },
+    "securitySchemes" : {
+      "bearerAuth" : {
+        "bearerFormat" : "JWT",
+        "scheme" : "bearer",
+        "type" : "http"
+      }
+    }
+  },
+  "info" : {
+    "title" : "VinoGuessr API",
+    "version" : "1.0.0"
+  },
+  "openapi" : "3.1.0",
+  "paths" : {
+    "/.well-known/apple-app-site-association" : {
+      "get" : {
+        "operationId" : "getAppleAppSiteAssociation",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppleAppSiteAssociation"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/challenge/authentication" : {
+      "post" : {
+        "operationId" : "createAuthenticationChallenge",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/challenge/registration" : {
+      "post" : {
+        "operationId" : "createRegistrationChallenge",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      }
+    },
+    "/email/verify" : {
+      "post" : {
+        "operationId" : "confirmEmail",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VerifyEmailRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Success"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      }
+    },
+    "/email/verify/start" : {
+      "post" : {
+        "operationId" : "sendConfirmEmail",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "email",
+            "required" : true,
+            "schema" : {
+              "format" : "email",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "Success"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      }
+    },
+    "/events" : {
+      "get" : {
+        "operationId" : "getEvents",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/Event"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      },
+      "post" : {
+        "operationId" : "createEvent",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateEventRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Event"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      }
+    },
+    "/events/{event_id}" : {
+      "get" : {
+        "operationId" : "getEvent",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "event_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Event"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      },
+      "put" : {
+        "operationId" : "updateEvent",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "event_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateEventRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Event"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      }
+    },
+    "/events/{event_id}/participants" : {
+      "get" : {
+        "operationId" : "getEventParticipants",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "event_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/EventParticipant"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      },
+      "post" : {
+        "operationId" : "registerEventParticipant",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "event_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventParticipant"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      }
+    },
+    "/events/{event_id}/participants/me" : {
+      "put" : {
+        "operationId" : "updateMyEventParticipant",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "event_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateEventParticipantRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventParticipant"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      }
+    },
+    "/events/{event_id}/questions" : {
+      "get" : {
+        "operationId" : "getEventQuestions",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "event_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/EventQuestion"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      },
+      "post" : {
+        "operationId" : "createEventQuestion",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "event_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateEventQuestionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventQuestion"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      }
+    },
+    "/events/{event_id}/questions/{question_id}" : {
+      "put" : {
+        "operationId" : "updateEventQuestion",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "event_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "question_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateEventQuestionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventQuestion"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      }
+    },
+    "/events/{event_id}/questions/{question_id}/correct_answer" : {
+      "get" : {
+        "operationId" : "getEventQuestionCorrectAnswer",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "event_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "question_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventQuestionCorrectAnswer"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      },
+      "post" : {
+        "operationId" : "createEventQuestionCorrectAnswer",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "event_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "question_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateEventQuestionCorrectAnswerRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventQuestionCorrectAnswer"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      },
+      "put" : {
+        "operationId" : "updateEventQuestionCorrectAnswer",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "event_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "question_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateEventQuestionCorrectAnswerRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventQuestionCorrectAnswer"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      }
+    },
+    "/events/{event_id}/questions/{question_id}/responses" : {
+      "get" : {
+        "operationId" : "getEventQuestionResponses",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "event_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "question_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/EventQuestionResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      },
+      "post" : {
+        "operationId" : "createEventQuestionResponse",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "event_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "question_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateEventQuestionResponseRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventQuestionResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      }
+    },
+    "/events/{event_id}/questions/{question_id}/responses/me" : {
+      "get" : {
+        "operationId" : "getMyEventQuestionResponse",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "event_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "question_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventQuestionResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      },
+      "put" : {
+        "operationId" : "updateMyEventQuestionResponse",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "event_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "question_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateEventQuestionResponseRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventQuestionResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      }
+    },
+    "/health" : {
+      "get" : {
+        "operationId" : "getHealth",
+        "responses" : {
+          "200" : {
+            "description" : "Healthy"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/images" : {
+      "post" : {
+        "operationId" : "createImage",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateImageRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Image"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      }
+    },
+    "/images/upload_url" : {
+      "post" : {
+        "operationId" : "createImageUploadURL",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CreateImageUploadURLResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      }
+    },
+    "/me" : {
+      "get" : {
+        "operationId" : "getMe",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Me"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      },
+      "post" : {
+        "operationId" : "createUserProfile",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateUserProfileRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserProfile"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      }
+    },
+    "/passkey" : {
+      "post" : {
+        "operationId" : "addPasskey",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RegistrationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Success"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "413" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Passkey request exceeds 256 KiB"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      }
+    },
+    "/refreshToken" : {
+      "post" : {
+        "operationId" : "refreshToken",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RefreshRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserToken"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/revokeToken" : {
+      "post" : {
+        "operationId" : "revokeToken",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RefreshRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Success"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/token/email" : {
+      "post" : {
+        "operationId" : "createTokenFromEmail",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EmailTokenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserToken"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/token/email/start" : {
+      "post" : {
+        "operationId" : "sendEmailForToken",
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "email",
+            "required" : true,
+            "schema" : {
+              "format" : "email",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/token/passkey" : {
+      "post" : {
+        "operationId" : "createTokenFromPasskey",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AssertionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserToken"
+                }
+              }
+            },
+            "description" : "Success"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "413" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Passkey request exceeds 256 KiB"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/user" : {
+      "post" : {
+        "operationId" : "createUser",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserToken"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/user_profile/{user_id}" : {
+      "get" : {
+        "operationId" : "getUserProfile",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "user_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserProfile"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      }
+    },
+    "/users" : {
+      "get" : {
+        "operationId" : "getUsers",
+        "parameters" : [
+          {
+            "description" : "Comma-separated user UUIDs",
+            "explode" : false,
+            "in" : "query",
+            "name" : "ids",
+            "required" : true,
+            "schema" : {
+              "items" : {
+                "format" : "uuid",
+                "type" : "string"
+              },
+              "type" : "array"
+            },
+            "style" : "form"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/User"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/users/{user_id}/organized_events" : {
+      "get" : {
+        "operationId" : "getUserOrganizedEvents",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "user_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/Event"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      }
+    },
+    "/users/{user_id}/participating_events" : {
+      "get" : {
+        "operationId" : "getUserParticipatingEvents",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "user_id",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/Event"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      }
+    },
+    "/wine/region_types" : {
+      "get" : {
+        "operationId" : "getWineRegionTypes",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/WineRegionType"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      }
+    },
+    "/wine/regions" : {
+      "get" : {
+        "operationId" : "getWineRegions",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/WineRegion"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      }
+    },
+    "/wine/styles" : {
+      "get" : {
+        "operationId" : "getWineStyles",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/WineStyle"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      }
+    },
+    "/wine/varieties" : {
+      "get" : {
+        "operationId" : "getWineVarieties",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/WineVariety"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Bad request"
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Not found"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded"
+          }
+        },
+        "security" : [
+          {
+            "bearerAuth" : [
+
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

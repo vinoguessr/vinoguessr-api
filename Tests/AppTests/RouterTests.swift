@@ -1,8 +1,6 @@
-import EmailService
 import Foundation
-import HummingbirdTesting
+import Garuda
 import Logging
-import NIOCore
 import Testing
 
 @testable import App
@@ -702,14 +700,14 @@ struct RouterTests {
         token: organizer.token,
         title: "Private draft",
         startsAt: now + 1000,
-        visibility: ._private,
+        visibility: .private,
         publishedAt: nil
       )
       let publicEvent = try await createEvent(
         token: organizer.token,
         title: "Public event",
         startsAt: now + 2000,
-        visibility: ._public,
+        visibility: .public,
         publishedAt: now
       )
       let unlistedEvent = try await createEvent(
@@ -723,7 +721,7 @@ struct RouterTests {
         token: organizer.token,
         title: "Canceled public event",
         startsAt: now + 4000,
-        visibility: ._public,
+        visibility: .public,
         publishedAt: now,
         canceledAt: now
       )
@@ -1117,7 +1115,7 @@ struct RouterTests {
         challenge: challenge,
         id: .init(),
         rawId: .init(),
-        _type: .init(),
+        type: .init(),
         response: .init(
           clientDataJSON: "",
           attestationObject: "",
@@ -1455,7 +1453,7 @@ struct RouterTests {
         Components.Schemas.APIError.self,
         from: duplicateResponse.body
       )
-      #expect(error.error == APIErrorCode.credentialAlreadyExists.rawValue)
+      #expect(error.error == "credential_already_exists")
     }
   }
 
@@ -1710,7 +1708,7 @@ struct RouterTests {
           .cfConnectingIP: ipAddress
         ]
       )
-      #expect(newUserResponse.status == .internalServerError)
+      #expect(newUserResponse.status == .tooManyRequests)
     }
   }
 
@@ -1765,9 +1763,8 @@ private struct TestCloudflareImagesClient: CloudflareImagesClientProtocol {
 private struct TestEmailService: EmailServiceProtocol {
   var recorder: TestEmailServiceCallRecorder? = nil
 
-  func send(_ email: EmailMessage) async throws -> EmailResponse.Result {
+  func send(_ email: EmailMessage) async throws {
     await recorder?.recordSend(email)
-    return EmailResponse.Result(delivered: [], permanentBounces: [], queued: [])
   }
 }
 

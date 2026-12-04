@@ -2,7 +2,7 @@ import Crypto
 import Foundation
 import WebAuthn
 
-/// ASCIIのみのアルファベットから安全にOTPを生成
+/// Rejection sampling keeps the ASCII alphabet unbiased.
 struct OTPGenerator {
   var alphabet: [UInt8] = Array("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ".utf8)
 
