@@ -14,7 +14,7 @@ let package = Package(
     .package(url: "https://github.com/apple/swift-distributed-tracing.git", from: "1.7.4"),
     .package(url: "https://github.com/apple/swift-metrics.git", from: "2.8.0"),
     .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.8.2"),
-    .package(url: "https://github.com/swift-otel/swift-otel.git", from: "1.6.0"),
+    .package(url: "https://github.com/swift-otel/swift-otel.git", from: "1.6.1"),
     .package(url: "https://github.com/zunda-pixel/swift-currency.git", from: "0.0.1"),
     .package(url: "https://github.com/brokenhandsio/swift-webauthn.git", exact: "1.0.0-beta.3"),
   ],
