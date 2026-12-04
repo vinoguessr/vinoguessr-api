@@ -166,8 +166,27 @@ Follow [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md): satisfy th
 
 ## WebAuthn release resolution
 
-Package.swift declares the official upstream release with `from: "1.0.0-beta.3"`. Package.resolved records that version at `38b75016ed3550c7b08b70af05538a807f507285`.
-
-Upstream removed the misordered `1.0.0-beta-2` tag on 2026-11-17 ([upstream Issue #135](https://github.com/brokenhandsio/swift-webauthn/issues/135)). A fresh, unqualified `swift package resolve` now selects `1.0.0-beta.3` at that revision with `brokenhandsio/swift-cbor` 0.3.0, without the legacy SwiftCBOR dependency. The targeted `--version` regeneration workaround is no longer needed.
+`Package.swift` requires `swift-webauthn` `1.0.0-beta.4` or later. `Package.resolved` pins `1.0.0-beta.4` at `cc30f39fa2c5e9dafcabc957c5a5ed6dcecf40bd`. This release fixes [GHSA-6hhq-f689-wcc5](https://github.com/brokenhandsio/swift-webauthn/security/advisories/GHSA-6hhq-f689-wcc5) and requires `swift-cbor` `1.0.0-rc.1` or later. The API pins `swift-cbor` to `1.0.0-rc.1`.
 
 Keep the committed lock and use `--force-resolved-versions` for builds and tests, as CI and the image build do. This resolves only the release-resolution constraint previously recorded under [Issue #382](https://github.com/vinoguessr/vinoguessr-api/issues/382); the remaining passkey testing work in that Issue stays open.
+
+## Unavailable SQL dependency repositories
+
+The upstream `swift-compositions/swift-postgresql`, `swift-compositions/swift-sql`,
+and several related repositories returned `Repository not found` during the
+2026-12-04 dependency update. This response does not distinguish deletion from
+private visibility. Removing `Package.resolved` does not restore access.
+
+The local dependency-update worktree for [Sauna](https://github.com/sauna-studio/sauna-api)
+provided the reference for resolving against existing SwiftPM Git caches while
+updating reachable releases. Unavailable branches use their cached heads, which
+can differ from the previous lock and are not verified as current upstream heads. With a complete cache, `swift package --skip-update
+update` can regenerate the lock. Refresh reachable cached remotes first; the
+command itself does not fetch current branch heads. SwiftPM 6.4 deprecates this
+option.
+
+A cache-based resolution supports local verification only. It does not establish
+that unavailable branch revisions are current or that a clean CI runner can
+fetch them. Keep the generated lock and run frozen builds and integration tests.
+Restoring upstream access or migrating to maintained, retrievable dependencies
+is required before clean network builds can succeed.

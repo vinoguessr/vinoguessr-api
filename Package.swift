@@ -12,17 +12,17 @@ let package = Package(
     )
   ],
   dependencies: [
-    .package(url: "https://github.com/brokenhandsio/swift-cbor.git", exact: "0.3.0"),
-    .package(url: "https://github.com/apple/swift-crypto.git", from: "5.1.1"),
+    .package(url: "https://github.com/brokenhandsio/swift-cbor.git", exact: "1.0.0-rc.1"),
+    .package(url: "https://github.com/apple/swift-crypto.git", from: "5.2.0"),
     .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.8.2"),
-    .package(url: "https://github.com/hummingbird-project/hummingbird.git", from: "2.28.1"),
+    .package(url: "https://github.com/hummingbird-project/hummingbird.git", from: "2.29.0"),
     .package(url: "https://github.com/hummingbird-project/hummingbird-auth.git", from: "2.5.0"),
     .package(
       url: "https://github.com/hummingbird-project/swift-openapi-hummingbird.git",
       from: "2.1.0"
     ),
     .package(url: "https://github.com/apple/swift-openapi-generator.git", from: "1.14.4"),
-    .package(url: "https://github.com/vapor/jwt-kit.git", from: "5.9.0"),
+    .package(url: "https://github.com/vapor/jwt-kit.git", from: "5.9.1"),
     .package(url: "https://github.com/zunda-pixel/cloudflare-swift.git", from: "0.8.3"),
     .package(
       url: "https://github.com/zunda-pixel/http-client.git",
@@ -30,7 +30,7 @@ let package = Package(
       traits: ["AsyncHTTPClient"]
     ),
     .package(url: "https://github.com/valkey-io/valkey-swift.git", from: "1.6.0"),
-    .package(url: "https://github.com/swift-otel/swift-otel.git", from: "1.6.0"),
+    .package(url: "https://github.com/swift-otel/swift-otel.git", from: "1.6.1"),
     .package(
       url: "https://github.com/swift-compositions/swift-postgresql.git",
       revision: "837a5c0d43b495372c17de08d5f187f6819601b0",
@@ -40,7 +40,7 @@ let package = Package(
     .package(url: "https://github.com/zunda-pixel/swift-currency.git", from: "0.0.1"),
     .package(
       url: "https://github.com/brokenhandsio/swift-webauthn.git",
-      from: "1.0.0-beta.3"
+      from: "1.0.0-beta.4"
     ),
     .package(url: "https://github.com/zunda-pixel/UUIDV7.git", branch: "replace-to-swift-testing"),
   ],

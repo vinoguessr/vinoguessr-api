@@ -52,7 +52,7 @@ enum PasskeyInputValidation {
     try extensions(Array(auth[37...]), flags: auth[32])
   }
 
-  private static let options = CBOROptions(maximumDepth: 16, rejectDuplicateMapKeys: true)
+  private static let options = CBORDecodingOptions(maximumDepth: 16, rejectDuplicateMapKeys: true)
 
   private static func map(_ bytes: [UInt8]) throws -> [CBOR: CBOR] {
     guard !bytes.isEmpty, bytes.count <= 65_536,
