@@ -2,7 +2,9 @@
 FROM swift:6.4.3-noble AS build
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
-    apt-get -q update && apt-get -q install -y --no-install-recommends zlib1g-dev
+    export DEBIAN_FRONTEND=noninteractive DEBCONF_NONINTERACTIVE_SEEN=true && \
+    apt-get -q update && apt-get -q dist-upgrade -y && \
+    apt-get -q install -y --no-install-recommends zlib1g-dev
 WORKDIR /build
 COPY Package.swift Package.resolved ./
 RUN --mount=type=cache,target=/build/.build,sharing=locked \
@@ -21,7 +23,9 @@ RUN cp -R public /staging/public && chmod -R a-w /staging/public
 FROM swift:6.4.3-noble-slim
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
-    apt-get -q update && apt-get -q install -y --no-install-recommends ca-certificates tzdata zlib1g
+    export DEBIAN_FRONTEND=noninteractive DEBCONF_NONINTERACTIVE_SEEN=true && \
+    apt-get -q update && apt-get -q dist-upgrade -y && \
+    apt-get -q install -y --no-install-recommends ca-certificates tzdata zlib1g
 RUN useradd --user-group --create-home --system --skel /dev/null --home-dir /app vinoguessr
 WORKDIR /app
 COPY --from=build --chown=vinoguessr:vinoguessr /staging/ /app/
