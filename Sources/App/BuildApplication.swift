@@ -13,7 +13,36 @@ import Tracing
 import WebAuthn
 
 private let observabilityBootstrapped = Mutex(false)
-private struct ObservabilityTask: Sendable { let task: Task<Void, any Error> }
+
+struct ManagedObservabilityService: Sendable {
+  private let group: ServiceGroup
+  private let task: Task<Void, any Error>
+
+  init(service: any Service) {
+    // ServiceGroup logs raw service errors; the shutdown boundary below logs only their types.
+    let logger = Logger(label: "VinoGuessr.ObservabilityLifecycle") { _ in SwiftLogNoOpLogHandler()
+    }
+    var configuration = ServiceGroupConfiguration(
+      services: [
+        ServiceGroupConfiguration.ServiceConfiguration(
+          service: service, serviceName: "observability")
+      ],
+      logger: logger)
+    // Garuda's 8 s drain plus 1 s grace and 500 ms cancellation fit Cloud Run's 10 s window.
+    configuration.maximumGracefulShutdownDuration = .seconds(1)
+    // ServiceGroup deliberately terminates the process if the SDK also ignores cancellation.
+    configuration.maximumCancellationDuration = .milliseconds(500)
+    let group = ServiceGroup(configuration: configuration)
+    self.group = group
+    self.task = Task { try await group.run() }
+  }
+
+  func shutdown() async throws {
+    // Direct cancellation skips the SDK's final metrics tick and flush.
+    await group.triggerGracefulShutdown()
+    try await task.value
+  }
+}
 
 struct OTPSecretKeyConfigurationError: Error, CustomStringConvertible {
   var description: String { "OTP secret key must be valid Base64" }
@@ -63,10 +92,9 @@ func buildApplication(
     association: try makeAppleAppSiteAssociation(config: config))
   if let observability {
     app.state { _ in
-      ObservabilityTask(task: Task { try await observability.run() })
+      ManagedObservabilityService(service: observability)
     } shutdown: { state in
-      state.task.cancel()
-      do { try await state.task.value } catch is CancellationError {} catch {
+      do { try await state.shutdown() } catch is CancellationError {} catch {
         business.logger.critical(
           "Observability service failed",
           metadata: AppLogMetadata.make(eventName: "observability.failed", error: error))
