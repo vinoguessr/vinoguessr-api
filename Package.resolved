@@ -1,5 +1,5 @@
 {
-  "originHash" : "04b273a64e2015d29616f2355a8e8ae769fc6ea87933884700bb35c5c3d30055",
+  "originHash" : "1d5306e08d8c722bcd500fea355e5c6cf013ee80fe04fe1ecd1886f34506c981",
   "pins" : [
     {
       "identity" : "async-http-client",
@@ -321,8 +321,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/brokenhandsio/swift-cbor.git",
       "state" : {
-        "revision" : "6ee2fa73aa6470fd1b6364757b88fdb2602ca4f5",
-        "version" : "0.3.0"
+        "revision" : "bf0addcfeb59d5e49c519ca6c6bbabb8f47a1b92",
+        "version" : "1.0.0-rc.1"
       }
     },
     {
@@ -1292,8 +1292,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/brokenhandsio/swift-webauthn.git",
       "state" : {
-        "revision" : "38b75016ed3550c7b08b70af05538a807f507285",
-        "version" : "1.0.0-beta.3"
+        "revision" : "cc30f39fa2c5e9dafcabc957c5a5ed6dcecf40bd",
+        "version" : "1.0.0-beta.4"
       }
     },
     {
