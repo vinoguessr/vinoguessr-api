@@ -3,6 +3,7 @@ import importlib.util
 import json
 from pathlib import Path
 import tempfile
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -26,7 +27,8 @@ class Cloud:
     def call(self, *args):
         self.calls.append(args)
         if args[:2] == ('services', 'update'):
-            assert '--no-traffic' in args
+            assert args.index('--no-traffic') < args.index('--container=app')
+            assert args.index('--tag=candidate') < args.index('--container=app')
             self.state['status']['traffic'].append({'tag': 'candidate', 'revisionName': 'new'})
         elif args[:2] == ('revisions', 'describe'):
             return {'spec': {'containers': [{'name': 'app', 'image': IMAGE}]}}
@@ -36,6 +38,28 @@ class Cloud:
 
 
 class CloudRunRolloutTests(unittest.TestCase):
+    def test_ga_cli_keeps_service_and_common_flags_before_container_scope(self):
+        cloud = module.CloudRun('synthetic-project', 'us-central1', 'synthetic-service')
+        with patch.object(module.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, '{}', '')) as run:
+            cloud.call('services', 'update', cloud.service, '--no-traffic', '--tag=candidate',
+                       '--container=app', '--image=' + IMAGE)
+        argv = run.call_args.args[0]
+        boundary = argv.index('--container=app')
+        for flag in ['--project=synthetic-project', '--region=us-central1', '--format=json',
+                     '--quiet', '--no-traffic', '--tag=candidate']:
+            self.assertLess(argv.index(flag), boundary)
+        self.assertEqual(argv[boundary + 1:], ['--image=' + IMAGE])
+
+    def test_cli_diagnostics_classify_failure_without_exposing_stderr(self):
+        stderr = 'unrecognized arguments: --tag=candidate Bearer synthetic-secret'
+        cloud = module.CloudRun('synthetic-project', 'us-central1', 'synthetic-service')
+        with patch.object(module.subprocess, 'run', return_value=subprocess.CompletedProcess([], 2, '', stderr)):
+            with self.assertRaises(module.RolloutError) as error:
+                cloud.call('services', 'update', cloud.service)
+        self.assertIn('exit 2, invalid_cli_arguments', str(error.exception))
+        self.assertNotIn('synthetic-secret', str(error.exception))
+        self.assertNotIn('Bearer', str(error.exception))
+
     def test_promotes_exact_revision_only_after_candidate_check(self):
         cloud = Cloud()
         def verify(base, expected, revision):

@@ -93,11 +93,20 @@ class CloudRun:
         self.project, self.region, self.service = project, region, service
 
     def call(self, *args):
-        command = ['gcloud', 'run', *args, '--project=' + self.project,
-                   '--region=' + self.region, '--format=json', '--quiet']
+        command = ['gcloud', 'run', *args[:3], '--project=' + self.project,
+                   '--region=' + self.region, '--format=json', '--quiet', *args[3:]]
         result = subprocess.run(command, capture_output=True, text=True)
         if result.returncode:
-            raise RolloutError('Cloud Run command failed: ' + ' '.join(args[:2]))
+            categories = {
+                'unrecognized arguments': 'invalid_cli_arguments',
+                'PERMISSION_DENIED': 'permission_denied',
+                'UNAUTHENTICATED': 'unauthenticated',
+                'INVALID_ARGUMENT': 'invalid_request',
+                'NOT_FOUND': 'not_found',
+            }
+            category = next((label for marker, label in categories.items() if marker in result.stderr), 'unknown')
+            raise RolloutError('Cloud Run command failed: ' + ' '.join(args[:2])
+                               + f' (exit {result.returncode}, {category})')
         return json.loads(result.stdout)
 
     def describe(self):
@@ -117,8 +126,8 @@ def rollout(cloud, image, base, expected, snapshot, verify=smoke):
             if e.get('valueFrom', {}).get('secretKeyRef')]} for c in containers]}
     snapshot.write_text(json.dumps(record, indent=2) + '\n')
     snapshot.chmod(0o600)
-    cloud.call('services', 'update', cloud.service, '--container=app', '--image=' + image,
-               '--no-traffic', '--tag=candidate')
+    cloud.call('services', 'update', cloud.service, '--no-traffic', '--tag=candidate',
+               '--container=app', '--image=' + image)
     candidate = cloud.describe()
     revision = tagged_revision(candidate)
     if traffic(candidate) != previous:
