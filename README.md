@@ -228,3 +228,28 @@ Package.swift declares the official upstream release with `from: "1.0.0-beta.3"`
 Upstream removed the misordered `1.0.0-beta-2` tag on 2026-11-17 ([upstream Issue #135](https://github.com/brokenhandsio/swift-webauthn/issues/135)). A fresh, unqualified `swift package resolve` now selects `1.0.0-beta.3` at that revision with `brokenhandsio/swift-cbor` 0.3.0, without the legacy SwiftCBOR dependency. The targeted `--version` regeneration workaround is no longer needed.
 
 Keep the committed lock and use `--force-resolved-versions` for builds and tests, as CI and the image build do. This resolves only the release-resolution constraint previously recorded under [Issue #382](https://github.com/vinoguessr/vinoguessr-api/issues/382); the remaining passkey testing work in that Issue stays open.
+
+## Candidate deployment verification
+
+Deploy creates a `candidate` tag on an immutable image digest with zero normal
+traffic. Configure `CANDIDATE_BASE_URL` to the approved HTTPS API load-balancer
+route ending in `/__candidate` before merging the deployment change. The optional
+candidate route lives in `vinoguessr-infrastructure`; applying it requires the
+owner's approval. Direct `run.app` URLs remain blocked by the existing ingress
+policy.
+
+The deployment verifies health, the published contract, unauthenticated session
+rejection, a random nonexistent-user lookup, and a short-lived authentication
+challenge. The application responses must identify the exact candidate through
+its server-owned `x-vinoguessr-revision` header, populated from Cloud Run's
+`K_REVISION` environment variable. Static documentation and the engine health
+response are checked separately and do not attest revision identity. No business
+records, emails, or images are created by this probe. The candidate uses the
+production database, cache, secrets, and public Cloudflare/Cloud Armor boundary.
+
+Only successful verification promotes the exact candidate revision to 100 percent.
+Failed verification keeps the previous allocations. The workflow step summary
+records resolved previous revision allocations for rollback with `gcloud run
+services update-traffic --to-revisions=...`. Database migrations remain forward-only;
+traffic rollback does not roll schema migrations back. Do not change ingress or
+IAM to bypass a failed candidate check.

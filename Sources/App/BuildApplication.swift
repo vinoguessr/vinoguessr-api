@@ -89,7 +89,8 @@ func buildApplication(
     database: database, cache: cache, cloudflareImagesClient: images, logger: logger)
   let app = try makeApplication(
     authentication: auth, business: business,
-    association: try makeAppleAppSiteAssociation(config: config))
+    association: try makeAppleAppSiteAssociation(config: config),
+    revision: config.string(forKey: "K_REVISION"))
   if let observability {
     app.state { _ in
       ManagedObservabilityService(service: observability)
@@ -128,9 +129,10 @@ func buildApplication(
 
 func makeApplication(
   authentication: AuthenticationService, business: BusinessService,
-  association: AppleAppSiteAssociation
+  association: AppleAppSiteAssociation, revision: String? = nil
 ) throws -> Application {
   let app = Application()
+  installRevisionHeader(on: app, revision: revision)
   app.use { _, response, next in
     do { try await next() } catch let error as AppError {
       try response.send(

@@ -40,6 +40,7 @@ jobs:
       POSTGRES_HOSTNAME: ${{ vars.POSTGRES_HOSTNAME }}
       POSTGRES_USER: ${{ vars.POSTGRES_USER }}
       POSTGRES_DB: ${{ vars.POSTGRES_DB }}
+      CANDIDATE_BASE_URL: ${{ vars.CANDIDATE_BASE_URL }}
       ATLAS_BASELINE_VERSION: ${{ vars.ATLAS_BASELINE_VERSION }}
     steps:
       # Workload Identity Federation trusts only this workflow on main; fail visibly
@@ -65,6 +66,10 @@ jobs:
         with:
           project_id: ${{ env.PROJECT_ID }}
 
+      - name: Require the approved candidate verification route
+        if: inputs.bootstrap != true
+        run: python3 -c 'import runpy, os; runpy.run_path("scripts/cloud-run-rollout.py")["candidate_url"](os.environ["CANDIDATE_BASE_URL"])'
+
       - name: Configure Docker auth for Artifact Registry
         run: gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev --project="$PROJECT_ID" --quiet
 
@@ -74,6 +79,7 @@ jobs:
       # reach the image and its cached layers, never files created during the job.
       # Scheduled runs skip the cache so the nightly rebuild picks up OS updates.
       - name: Build and push image
+        id: image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           push: true
@@ -152,11 +158,8 @@ jobs:
 
       # A bootstrap run stops after migrating: the service does not exist yet, and Terraform
       # creates it from this image.
-      - name: Update Cloud Run service image
+      - name: Verify candidate revision and promote traffic
         if: steps.postgres-password.outputs.bootstrap != 'true'
-        run: |
-          gcloud run services update "$SERVICE" \
-            --project="$PROJECT_ID" \
-            --region="$REGION" \
-            --container=app \
-            --image="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}/${SERVICE}:${{ github.sha }}"
+        env:
+          CANDIDATE_IMAGE: ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO }}/${{ env.SERVICE }}@${{ steps.image.outputs.digest }}
+        run: python3 scripts/cloud-run-rollout.py

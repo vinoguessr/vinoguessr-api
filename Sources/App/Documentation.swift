@@ -70,3 +70,13 @@ func generatedOpenAPI(_ app: Application) throws -> String {
     as: UTF8.self)
 }
 struct DocumentationError: Error { let problems: [String] }
+
+func installRevisionHeader(on app: Application, revision: String?) {
+  guard let revision else { return }
+  app.use { _, response, next in
+    response.onSend { outgoing in
+      outgoing.setHeader("x-vinoguessr-revision", revision)
+    }
+    try await next()
+  }
+}
