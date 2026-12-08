@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Verify an unallocated Cloud Run candidate before assigning service traffic."""
+import hashlib
 import json
+import re
 import os
 from pathlib import Path
 import subprocess
@@ -113,14 +115,56 @@ class CloudRun:
         return self.call('services', 'describe', self.service)
 
 
-def rollout(cloud, image, base, expected, snapshot, verify=smoke):
+IMAGE_MANIFESTS = {'application/vnd.oci.image.manifest.v1+json',
+                   'application/vnd.docker.distribution.manifest.v2+json'}
+IMAGE_INDEXES = {'application/vnd.oci.image.index.v1+json',
+                 'application/vnd.docker.distribution.manifest.list.v2+json'}
+
+
+def resolve_image(image):
+    match = re.fullmatch(r'([^@\s]+)@(sha256:[0-9a-f]{64})', image)
+    if not match:
+        raise RolloutError('Candidate image must use an immutable SHA256 digest')
+    result = subprocess.run(['docker', 'buildx', 'imagetools', 'inspect', '--raw', image],
+                            capture_output=True, timeout=60)
+    if result.returncode:
+        raise RolloutError('Candidate image manifest inspection failed')
+    raw = result.stdout
+    digest = match[2].removeprefix('sha256:')
+    if hashlib.sha256(raw).hexdigest() != digest:
+        # Accept one output newline only when removing it verifies the original digest.
+        if not raw.endswith(b'\n') or hashlib.sha256(raw[:-1]).hexdigest() != digest:
+            raise RolloutError('Candidate manifest does not match the reviewed digest')
+        raw = raw[:-1]
+    manifest = json.loads(raw)
+    if manifest.get('schemaVersion') != 2:
+        raise RolloutError('Unsupported candidate manifest schema')
+    media_type = manifest.get('mediaType')
+    if media_type in IMAGE_MANIFESTS:
+        return image
+    if media_type not in IMAGE_INDEXES:
+        raise RolloutError('Unsupported candidate manifest type')
+    matches = [item for item in manifest.get('manifests', [])
+               if item.get('platform', {}).get('os') == 'linux'
+               and item.get('platform', {}).get('architecture') == 'amd64'
+               and item.get('annotations', {}).get('vnd.docker.reference.type') != 'attestation-manifest']
+    if len(matches) != 1:
+        raise RolloutError('Candidate index must contain exactly one Linux amd64 image')
+    child = matches[0]
+    if (child.get('mediaType') not in IMAGE_MANIFESTS
+            or not re.fullmatch(r'sha256:[0-9a-f]{64}', child.get('digest', ''))):
+        raise RolloutError('Unsupported candidate platform image descriptor')
+    return match[1] + '@' + child['digest']
+
+
+def rollout(cloud, image, base, expected, snapshot, verify=smoke, resolve=resolve_image):
     base = candidate_url(base)
-    if '@sha256:' not in image:
-        raise RolloutError('Candidate image must use an immutable digest')
+    parent_image = image
+    image = resolve(image)
     original = cloud.describe()
     previous = traffic(original)
     containers = original.get('spec', {}).get('template', {}).get('spec', {}).get('containers', [])
-    record = {'traffic': previous, 'containers': [
+    record = {'parentImage': parent_image, 'platformImage': image, 'traffic': previous, 'containers': [
         {'name': c.get('name'), 'image': c.get('image'), 'secretReferences': [
             e['valueFrom']['secretKeyRef'] for e in c.get('env', [])
             if e.get('valueFrom', {}).get('secretKeyRef')]} for c in containers]}
@@ -163,9 +207,12 @@ def main():
         rollout(cloud, os.environ['CANDIDATE_IMAGE'], os.environ['CANDIDATE_BASE_URL'], expected, snapshot)
     finally:
         if snapshot.exists() and os.environ.get('GITHUB_STEP_SUMMARY'):
-            allocations = json.loads(snapshot.read_text())['traffic']
+            record = json.loads(snapshot.read_text())
+            allocations = record['traffic']
             command = ','.join(f'{name}={percent}' for name, percent in sorted(allocations.items()))
             with Path(os.environ['GITHUB_STEP_SUMMARY']).open('a') as summary:
+                summary.write('### Verified image selection\n\n```text\n' + record['parentImage'] + '\n'
+                              + record['platformImage'] + '\n```\n\n')
                 summary.write('### Rollback traffic allocations\n\n```text\n--to-revisions=' + command + '\n```\n')
 
 
