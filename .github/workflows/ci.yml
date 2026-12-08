@@ -33,7 +33,8 @@ jobs:
       POSTGRES_USER: test_user
       POSTGRES_PASSWORD: test_password
       POSTGRES_DB: test_database
-      EDDSA_PRIVATE_KEY: T8s3Xh9Aulyq0UqIkggCgDyyXQKzPgIWH0w4Cb1O3Yg=
+      # Synthetic seed in the same unpadded Base64URL format as production.
+      EDDSA_PRIVATE_KEY: __________________________________________8
       RELYING_PARTY_ORIGIN: http://localhost:8080
       RELYING_PARTY_ID: localhost
       RELYING_PARTY_NAME: Local Host Relying Party

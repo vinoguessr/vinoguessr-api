@@ -57,11 +57,10 @@ func buildApplication(
   let database = try makeDatabase(arguments: arguments, config: config)
   let cache = try makeCache(arguments: arguments, config: config)
   let jwtConfiguration = try makeJWTConfiguration(config: config)
-  let privateData = try config.requiredString(forKey: "eddsa.private.key")
-  guard let bytes = Data(base64Encoded: privateData) else {
-    throw AppError(status: .internalServerError, code: "invalid_signing_key")
-  }
-  let keys = try makeJWTKeys(rawPrivateKey: bytes, configuration: jwtConfiguration)
+  let keys = try makeJWTKeys(
+    encodedPrivateKey: config.requiredString(forKey: "eddsa.private.key"),
+    configuration: jwtConfiguration
+  )
   let auth = try AuthenticationService(
     database: database, cache: cache, jwtKeys: keys, jwtConfiguration: jwtConfiguration,
     webAuthn: webAuthn ?? LiveWebAuthn(manager: try makeWebAuth(config: config)),
@@ -272,6 +271,20 @@ func makeOTPSecretKey(config: ConfigReader) throws -> SymmetricKey {
     throw OTPSecretKeyConfigurationError()
   }
   return SymmetricKey(data: data)
+}
+
+func makeJWTKeys(encodedPrivateKey: String, configuration: JWTConfiguration) throws -> JWTKeys {
+  let bytes: Data
+  if let standard = Data(base64Encoded: encodedPrivateKey) {
+    bytes = standard
+  } else {
+    do {
+      bytes = Data(try encodedPrivateKey.base64URLDecodedBytes())
+    } catch {
+      throw AppError(status: .internalServerError, code: "invalid_signing_key")
+    }
+  }
+  return try makeJWTKeys(rawPrivateKey: bytes, configuration: configuration)
 }
 
 func makeJWTKeys(rawPrivateKey: Data, configuration: JWTConfiguration) throws -> JWTKeys {
