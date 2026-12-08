@@ -59,7 +59,8 @@ func buildApplication(
   let jwtConfiguration = try makeJWTConfiguration(config: config)
   let keys = try makeJWTKeys(
     encodedPrivateKey: config.requiredString(forKey: "eddsa.private.key"),
-    configuration: jwtConfiguration)
+    configuration: jwtConfiguration
+  )
   let auth = try AuthenticationService(
     database: database, cache: cache, jwtKeys: keys, jwtConfiguration: jwtConfiguration,
     webAuthn: webAuthn ?? LiveWebAuthn(manager: try makeWebAuth(config: config)),
