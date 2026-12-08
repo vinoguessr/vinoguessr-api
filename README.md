@@ -89,6 +89,63 @@ days old.
    was published) in the action together. The Atlas workflow runs on the pull
    request and installs the new version.
 
+## SQL queries
+
+`Database/schema.sql` and named queries under `Database/queries` are the inputs
+to [sqlc](https://github.com/sqlc-dev/sqlc). Generate the Swift bindings with:
+
+```sh
+python3 scripts/generate-sql.py
+```
+
+The command downloads sqlc 1.31.1 from its official distribution, verifies the
+archive and executable SHA-256, and stores it under `.build/tools`. It supports
+macOS arm64 and Linux amd64. sqlc is MIT licensed and is only a development tool.
+The server executes the generated queries through GarudaPostgres.
+
+The repository-owned JSON process plugin in `scripts/sqlc` generates typed query
+parameters and result rows from sqlc's analysis. `result-models.json` maps those
+rows to existing domain record initializers and the enum and byte-array types
+used by the application. Missing result columns fail generation; incompatible
+Swift types fail compilation. This uses sqlc's official plugin interface because
+its built-in generators do not target Swift.
+
+Commit the SQL and generated `Sources/App/Generated/Queries.swift` together.
+Never edit the generated file. CI regenerates it and rejects differences. Keep
+transaction boundaries and row locks in the calling service. Atlas continues to
+own database schema migrations; sqlc does not migrate the database.
+
+## OpenAPI contract
+
+Hand-owned Swift DTOs, typed Garuda routes, and explicit Swift schema metadata define the API contract. The server no longer uses Swift OpenAPI Generator. Generate the published JSON without service connections or configured secrets:
+
+```sh
+swift run --force-resolved-versions App --openapi > public/documents/openapi.json
+python3 scripts/validate-openapi.py public/documents/openapi.json
+python3 scripts/check-api-operation-coverage.py public/documents/openapi.json
+```
+
+Commit the generated artifact with contract changes. CI regenerates it and requires a semantic JSON match. `Tests/Fixtures/api-contract-baseline.json` freezes the previous 42-operation contract for migration coverage; it is not a specification source. Swagger remains at `/documents`; the specification is now at `/documents/openapi.json` instead of `/documents/openapi.yml`.
+
+Garuda 2.2.0 is pinned with its resolved dependencies. The API runs with `shards = 0`, two serving threads by default (`--threads`), and eight connections per PostgreSQL and Valkey pool (`POSTGRES_MAX_CONNECTIONS`, `VALKEY_MAX_CONNECTIONS`). Cloud Run scales instances. Security state and rate limits remain in Valkey across those instances. Atlas owns migrations and PostgreSQL remains the business source of truth.
+
+The image uses glibc and the matching official Swift runtime image. A real static-musl build of the pinned Vega dependency fails on libc imports; this image does not use the Static Linux SDK. TLS terminates at the existing edge, while production PostgreSQL and Valkey connections require verified TLS.
+
+The migration preserves existing paths, payloads, singleton JWT audiences, key material, and base64 email challenges. Rate-limit failures consistently return 429. `/me.userProfile` remains explicitly null before profile creation; the generated schema now describes that nullability. See [ADR-0007](https://github.com/vinoguessr/vinoguessr-docs/blob/main/docs/adr/0007-garuda-api.md).
+
+## Telemetry shutdown verification
+
+CI runs `python3 scripts/check-graceful-telemetry.py` with PostgreSQL, Valkey,
+and the OpenTelemetry Collector. A separate server uses a one-hour metrics
+interval, handles a real request, and receives SIGTERM before its first periodic
+export. The Collector must receive its final HTTP metrics. A second server
+verifies a clean exit with an unavailable Collector.
+
+The server drains for up to eight seconds, then gives telemetry one second for
+graceful shutdown and 500 ms for cancellation, within Cloud Run's ten-second
+shutdown window. Service Lifecycle terminates the process if an SDK ignores the
+final cancellation deadline. An unreachable Collector must not prevent shutdown.
+
 ## Run on Local
 
 - Postgres
@@ -139,18 +196,18 @@ serves only `public/` (the OpenAPI documents at `/documents`): production's rely
 
 `PasskeyInputValidation` checks credential ID consistency, complete CBOR items with unique map keys, authenticator flags, and the original signed client JSON. Unknown client JSON fields remain supported and signed bytes are never reserialized before signature verification. Cross-origin ceremonies are not supported. CBOR remains a direct production dependency because the application now uses its decoder for these checks.
 
-`PasskeyRequestMiddleware` limits the registration and authentication request bodies to 256 KiB before generated JSON decoding. It counts actual streamed bytes, including requests without a declared length. Oversized requests return `413` with `payload_too_large`; malformed request JSON returns `400` with `invalid_request`. The limit does not apply to other API operations.
+`PasskeyBody` limits the registration and authentication request bodies to 256 KiB before DTO decoding. It counts actual streamed bytes, including requests without a declared length. Oversized requests return `413` with `payload_too_large`; malformed request JSON returns `400` with `invalid_request`. The limit does not apply to other API operations.
 
 Sign-in is usernameless: the API issues authentication options without `allowCredentials`. The assertion's required `userHandle` must identify the stored credential owner. Existing native clients register the 16 UUID bytes as `user.id`; the web playground registers the UTF-8 UUID string. Both formats are accepted only when they identify the same owner, with case-insensitive standard UUID text. This follows [WebAuthn section 7.2, step 6](https://www.w3.org/TR/webauthn-3/#sctn-verifying-assertion). Client requests that omit the handle are rejected. The HTTP test uses the default live verifier, fresh server challenges, PostgreSQL and Valkey, and covers registration, signed sign-in, signature rejection, consumed-challenge replay, and handle binding for both current client encodings.
 
 The comparison with Sauna preserves VinoGuessr's existing supported algorithms and optional user-verification policy. The authenticator backup flags must be coherent, but VinoGuessr does not use backup state in business policy or store a backup-history invariant. No schema was added for it. See [WebAuthn section 7.2, steps 18 and 19](https://www.w3.org/TR/webauthn-3/#sctn-verifying-assertion).
 
-These tests use synthetic credentials. They do not verify browser UI, physical authenticators, certificate attestation, or client compatibility with the required handle. The existing manual Passkey test remains skipped. The middleware checks duplicate decoded property names in the original outer request JSON before OpenAPI conversion. The verifier separately checks the embedded signed `clientDataJSON`.
+These tests use synthetic credentials. They do not verify browser UI, physical authenticators, certificate attestation, or client compatibility with the required handle. The existing manual Passkey test remains skipped. The bounded streaming reader checks duplicate decoded property names in the original outer request JSON before DTO decoding. The verifier separately checks the embedded signed `clientDataJSON`.
 
 <!-- vinoguessr-foundation -->
 ## Scope
 
-Business API for users, events, questions, answers, scores, and images, with Apple Wallet event passes in progress. Built with Swift 6 / Hummingbird / PostgreSQL / PostgresNIO / Valkey / Atlas / OpenAPI / Swift OpenAPI Generator.
+Business API for users, events, questions, answers, scores, and images, with Apple Wallet event passes in progress. Built with Swift 6 / Garuda / GarudaPostgres / PostgreSQL / GarudaRedis / Valkey / Atlas / code-first OpenAPI.
 
 ## Architecture
 
@@ -171,3 +228,28 @@ Package.swift declares the official upstream release with `from: "1.0.0-beta.3"`
 Upstream removed the misordered `1.0.0-beta-2` tag on 2026-11-17 ([upstream Issue #135](https://github.com/brokenhandsio/swift-webauthn/issues/135)). A fresh, unqualified `swift package resolve` now selects `1.0.0-beta.3` at that revision with `brokenhandsio/swift-cbor` 0.3.0, without the legacy SwiftCBOR dependency. The targeted `--version` regeneration workaround is no longer needed.
 
 Keep the committed lock and use `--force-resolved-versions` for builds and tests, as CI and the image build do. This resolves only the release-resolution constraint previously recorded under [Issue #382](https://github.com/vinoguessr/vinoguessr-api/issues/382); the remaining passkey testing work in that Issue stays open.
+
+## Candidate deployment verification
+
+Deploy creates a `candidate` tag on an immutable image digest with zero normal
+traffic. Configure `CANDIDATE_BASE_URL` to the approved HTTPS API load-balancer
+route ending in `/__candidate` before merging the deployment change. The optional
+candidate route lives in `vinoguessr-infrastructure`; applying it requires the
+owner's approval. Direct `run.app` URLs remain blocked by the existing ingress
+policy.
+
+The deployment verifies health, the published contract, unauthenticated session
+rejection, a random nonexistent-user lookup, and a short-lived authentication
+challenge. The application responses must identify the exact candidate through
+its server-owned `x-vinoguessr-revision` header, populated from Cloud Run's
+`K_REVISION` environment variable. Static documentation and the engine health
+response are checked separately and do not attest revision identity. No business
+records, emails, or images are created by this probe. The candidate uses the
+production database, cache, secrets, and public Cloudflare/Cloud Armor boundary.
+
+Only successful verification promotes the exact candidate revision to 100 percent.
+Failed verification keeps the previous allocations. The workflow step summary
+records resolved previous revision allocations for rollback with `gcloud run
+services update-traffic --to-revisions=...`. Database migrations remain forward-only;
+traffic rollback does not roll schema migrations back. Do not change ingress or
+IAM to bypass a failed candidate check.

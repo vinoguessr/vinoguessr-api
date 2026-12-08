@@ -1,0 +1,110 @@
+import copy
+import importlib.util
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+spec = importlib.util.spec_from_file_location('rollout', Path(__file__).with_name('cloud-run-rollout.py'))
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+IMAGE = 'registry.example/app@sha256:' + 'a' * 64
+BASE = 'https://api.example.com/__candidate'
+
+
+class Cloud:
+    service = 'api'
+
+    def __init__(self):
+        self.state = {'status': {'traffic': [{'revisionName': 'old', 'percent': 100}]}}
+        self.calls = []
+
+    def describe(self):
+        return copy.deepcopy(self.state)
+
+    def call(self, *args):
+        self.calls.append(args)
+        if args[:2] == ('services', 'update'):
+            assert '--no-traffic' in args
+            self.state['status']['traffic'].append({'tag': 'candidate', 'revisionName': 'new'})
+        elif args[:2] == ('revisions', 'describe'):
+            return {'spec': {'containers': [{'name': 'app', 'image': IMAGE}]}}
+        elif args[:2] == ('services', 'update-traffic'):
+            self.state['status']['traffic'] = [{'tag': 'candidate', 'revisionName': 'new', 'percent': 100}]
+        return self.describe()
+
+
+class CloudRunRolloutTests(unittest.TestCase):
+    def test_promotes_exact_revision_only_after_candidate_check(self):
+        cloud = Cloud()
+        def verify(base, expected, revision):
+            self.assertEqual(module.traffic(cloud.describe()), {'old': 100})
+            self.assertEqual(base, BASE)
+        with tempfile.TemporaryDirectory() as folder:
+            snapshot = Path(folder) / 'rollback.json'
+            module.rollout(cloud, IMAGE, BASE, {}, snapshot, verify)
+            self.assertEqual(json.loads(snapshot.read_text())['traffic'], {'old': 100})
+        self.assertIn('--to-revisions=new=100', cloud.calls[-1])
+
+    def test_failed_candidate_leaves_old_revision_serving(self):
+        cloud = Cloud()
+        def fail(*args):
+            raise module.RolloutError('unhealthy')
+        with tempfile.TemporaryDirectory() as folder, patch.object(module.time, 'sleep'):
+            with self.assertRaises(module.RolloutError):
+                module.rollout(cloud, IMAGE, BASE, {}, Path(folder) / 'rollback', fail)
+        self.assertEqual(module.traffic(cloud.describe()), {'old': 100})
+        self.assertFalse(any(c[:2] == ('services', 'update-traffic') for c in cloud.calls))
+
+    def test_out_of_band_traffic_change_prevents_promotion(self):
+        cloud = Cloud()
+        def change(*args):
+            cloud.state['status']['traffic'][0]['revisionName'] = 'operator-selected'
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(module.RolloutError, 'changed during'):
+                module.rollout(cloud, IMAGE, BASE, {}, Path(folder) / 'rollback', change)
+        self.assertFalse(any(c[:2] == ('services', 'update-traffic') for c in cloud.calls))
+
+    def test_invalid_candidate_urls_fail_before_any_update(self):
+        for url in ['http://api.example/__candidate', 'https://api.example/',
+                    'https://candidate.run.app/__candidate', 'https://user:pass@api.example/__candidate']:
+            with self.subTest(url=url), self.assertRaises(module.RolloutError):
+                module.candidate_url(url)
+
+    def test_http_checks_are_synthetic_and_do_not_create_business_records(self):
+        paths = []
+        expected = {'paths': {}}
+        def http(base, path, method='GET'):
+            paths.append((method, path))
+            if path == '/health': return 200, b'', {}
+            if path == '/documents/openapi.json': return 200, json.dumps(expected).encode(), {'x-vinoguessr-revision': 'new'}
+            if path == '/me': return 401, b'', {'x-vinoguessr-revision': 'new'}
+            if path.startswith('/users?ids='): return 200, b'[]', {'x-vinoguessr-revision': 'new'}
+            if path == '/challenge/authentication': return 200, json.dumps('a' * 32).encode(), {'x-vinoguessr-revision': 'new'}
+            raise AssertionError('Unexpected route')
+        module.smoke(BASE, expected, 'new', http)
+        self.assertEqual([p for m,p in paths if m == 'POST'], ['/challenge/authentication'])
+
+    def test_mixed_backend_revisions_are_rejected(self):
+        def mixed(base, path, method='GET'):
+            if path == '/health': return 200, b'', {}
+            if path == '/documents/openapi.json': return 200, b'{}', {'x-vinoguessr-revision': 'new'}
+            if path == '/me': return 401, b'', {'x-vinoguessr-revision': 'new'}
+            return 200, b'[]', {'x-vinoguessr-revision': 'old'}
+        with self.assertRaisesRegex(module.RolloutError, 'different revision'):
+            module.smoke(BASE, {}, 'new', mixed)
+
+    def test_stale_candidate_response_is_rejected(self):
+        def stale(base, path, method='GET'):
+            return 200, b'{}', {'x-vinoguessr-revision': 'previous-candidate'}
+        with self.assertRaisesRegex(module.RolloutError, 'different revision'):
+            module.smoke(BASE, {}, 'new', stale)
+
+    def test_old_contract_cannot_pass_candidate_probe(self):
+        with self.assertRaisesRegex(module.RolloutError, 'OpenAPI differs'):
+            module.smoke(BASE, {'paths': {'/new': {}}}, 'new', lambda *args: (200, b'{}', {'x-vinoguessr-revision': 'new'}))
+
+
+if __name__ == '__main__':
+    unittest.main()

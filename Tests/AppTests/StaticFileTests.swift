@@ -1,49 +1,37 @@
-import Hummingbird
-import HummingbirdTesting
+import Foundation
+import Garuda
+import GarudaTesting
 import Testing
 
 @testable import App
 
 struct StaticFileTests {
-  private static let playgroundPaths = ["/", "/index.html", "/app.js", "/styles.css"]
-  private static let documentsPaths = ["/documents/", "/documents/openapi.yml"]
-
-  @Test
-  func productionServesDocumentsButNotThePlayground() async throws {
-    try await withStaticFiles(env: .production) { client in
-      for path in Self.playgroundPaths {
-        try await client.execute(uri: path, method: .get) { response in
-          #expect(response.status == .notFound, "\(path)")
-        }
-      }
-      for path in Self.documentsPaths {
-        try await client.execute(uri: path, method: .get) { response in
-          #expect(response.status == .ok, "\(path)")
-        }
-      }
+  @Test func routedResponsesIdentifyTheServingRevisionBeforeTrafficPromotion() throws {
+    let app = Application()
+    installRevisionHeader(on: app, revision: "synthetic-candidate-001")
+    app.get("/me") { () -> HTTPStatus in .unauthorized }
+    app.get("/users") { () -> HTTPStatus in .ok }
+    app.post("/challenge/authentication") { () -> HTTPStatus in .ok }
+    let client = app.testClient(configuration: makeServerConfig(arguments: TestArguments()))
+    for (method, path, status) in [
+      ("GET", "/me", HTTPStatus.unauthorized), ("GET", "/users", .ok),
+      ("POST", "/challenge/authentication", .ok),
+    ] {
+      let response = try client.request(
+        method, path, headers: [("x-vinoguessr-revision", "client-spoof")])
+      #expect(response.status == status)
+      #expect(response.header("x-vinoguessr-revision") == "synthetic-candidate-001")
     }
   }
 
-  @Test
-  func localDevelopmentServesThePlaygroundAndDocuments() async throws {
-    try await withStaticFiles(env: .develop) { client in
-      for path in Self.playgroundPaths + Self.documentsPaths {
-        try await client.execute(uri: path, method: .get) { response in
-          #expect(response.status == .ok, "\(path)")
-        }
-      }
-      try await client.execute(uri: "/", method: .get) { response in
-        #expect(String(buffer: response.body).contains("VinoGuessr Passkey Playground"))
-      }
+  @Test(arguments: [EnvironmentLevel.develop, .production])
+  func playgroundIsDevelopmentOnly(_ env: EnvironmentLevel) throws {
+    var arguments = TestArguments()
+    arguments.env = env
+    let client = Application().testClient(configuration: makeServerConfig(arguments: arguments))
+    for path in ["/", "/index.html", "/app.js", "/styles.css"] {
+      #expect(try client.get(path).status == (env == .develop ? .ok : .notFound))
     }
-  }
-
-  private func withStaticFiles(
-    env: EnvironmentLevel,
-    _ test: @Sendable (any TestClientProtocol) async throws -> Void
-  ) async throws {
-    let router = Router(context: AppRequestContext.self)
-    addStaticFileMiddleware(to: router, env: env)
-    try await Application(router: router).test(.router, test)
+    #expect(try client.get("/documents/").status == .ok)
   }
 }

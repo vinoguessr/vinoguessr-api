@@ -1,4 +1,3 @@
-import Algorithms
 import Crypto
 import Foundation
 import Logging
@@ -40,7 +39,7 @@ enum AppLogMetadata {
   }
 
   private static func normalizedEmail(_ email: String) -> String {
-    email.trimming(while: \.isWhitespace).lowercased()
+    email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
   }
 
   private static func sha256Hex(_ value: String) -> String {

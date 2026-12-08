@@ -1,0 +1,14 @@
+{
+  "version": "2",
+  "plugins": [{
+    "name": "garuda-swift",
+    "env": ["PATH"],
+    "process": {"cmd": "./scripts/sqlc/generate-swift.py", "format": "json"}
+  }],
+  "sql": [{
+    "engine": "postgresql",
+    "schema": "Database/schema.sql",
+    "queries": "Database/queries",
+    "codegen": [{"plugin": "garuda-swift", "out": "Sources/App/Generated"}]
+  }]
+}

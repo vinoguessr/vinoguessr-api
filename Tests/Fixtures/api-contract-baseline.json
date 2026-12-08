@@ -1,0 +1,3601 @@
+{
+  "source": "public/documents/openapi.yml",
+  "sha256": "144d047a8dc05d002564ca40ad2c9a32eb7bc945795c8709ad7b183e70b62d8b",
+  "operations": [
+    {
+      "operationId": "addPasskey",
+      "method": "POST",
+      "path": "/passkey",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/AddPasskey"
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "description": "A success response indicating the passkey was registered."
+        },
+        "413": {
+          "description": "Passkey request exceeds the 256 KiB body limit.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "confirmEmail",
+      "method": "POST",
+      "path": "/email/verify",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ConfirmEmailRequest"
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "description": "A success response indicating the email address was verified."
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "createAuthenticationChallenge",
+      "method": "POST",
+      "path": "/challenge/authentication",
+      "security": [],
+      "parameters": [],
+      "requestBody": null,
+      "responses": {
+        "200": {
+          "description": "A success response with a newly issued passkey authentication challenge.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "createEvent",
+      "method": "POST",
+      "path": "/events",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CreateEventRequest"
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "description": "A success response with the created event.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Event"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "createEventQuestion",
+      "method": "POST",
+      "path": "/events/{event_id}/questions",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "event_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target event ID in UUID format."
+        }
+      ],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CreateEventQuestionRequest"
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "description": "A success response with the created event question.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventQuestion"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "404": {
+          "description": "Not found Event",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "createEventQuestionCorrectAnswer",
+      "method": "POST",
+      "path": "/events/{event_id}/questions/{question_id}/correct_answer",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "event_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target event ID in UUID format."
+        },
+        {
+          "name": "question_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target event question ID in UUID format."
+        }
+      ],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CreateEventQuestionCorrectAnswerRequest"
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "description": "A success response with the created correct answer.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventQuestionCorrectAnswer"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "404": {
+          "description": "Not found Event Question",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "createEventQuestionResponse",
+      "method": "POST",
+      "path": "/events/{event_id}/questions/{question_id}/responses",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "event_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target event ID in UUID format."
+        },
+        {
+          "name": "question_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target event question ID in UUID format."
+        }
+      ],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CreateEventQuestionResponseRequest"
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "description": "A success response with the submitted response.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventQuestionResponse"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "404": {
+          "description": "Not found Event Question",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "createImage",
+      "method": "POST",
+      "path": "/images",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CreateImageRequest"
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "description": "A success response with the registered image.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Image"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "createImageUploadURL",
+      "method": "POST",
+      "path": "/images/upload_url",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [],
+      "requestBody": null,
+      "responses": {
+        "200": {
+          "description": "A success response with a direct image upload URL.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateImageUploadURLResponse"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "createRegistrationChallenge",
+      "method": "POST",
+      "path": "/challenge/registration",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [],
+      "requestBody": null,
+      "responses": {
+        "200": {
+          "description": "A success response with a newly issued passkey registration challenge.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "createTokenFromEmail",
+      "method": "POST",
+      "path": "/token/email",
+      "security": [],
+      "parameters": [],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CreateEmailTokenRequest"
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "description": "A success response with a token created from email OTP authentication.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserToken"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "404": {
+          "description": "Not found User",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "createTokenFromPasskey",
+      "method": "POST",
+      "path": "/token/passkey",
+      "security": [],
+      "parameters": [],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CreatePasskeyTokenRequest"
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "description": "A success response with a token created from passkey authentication.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserToken"
+              }
+            }
+          }
+        },
+        "413": {
+          "description": "Passkey request exceeds the 256 KiB body limit.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "createUser",
+      "method": "POST",
+      "path": "/user",
+      "security": [],
+      "parameters": [],
+      "requestBody": null,
+      "responses": {
+        "200": {
+          "description": "A success response with a token for the created user.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserToken"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "createUserProfile",
+      "method": "POST",
+      "path": "/me",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CreateUserProfileRequest"
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "description": "A success response with the created user profile.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserProfile"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "getAppleAppSiteAssociation",
+      "method": "GET",
+      "path": "/.well-known/apple-app-site-association",
+      "security": [],
+      "parameters": [],
+      "requestBody": null,
+      "responses": {
+        "200": {
+          "description": "A success response with the Apple App Site Association document.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppleAppSiteAssociation"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "getEvent",
+      "method": "GET",
+      "path": "/events/{event_id}",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "event_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target event ID in UUID format."
+        }
+      ],
+      "requestBody": null,
+      "responses": {
+        "200": {
+          "description": "A success response with the event.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Event"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "404": {
+          "description": "Not found Event",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "getEventParticipants",
+      "method": "GET",
+      "path": "/events/{event_id}/participants",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "event_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target event ID in UUID format."
+        }
+      ],
+      "requestBody": null,
+      "responses": {
+        "200": {
+          "description": "A success response with the event participants.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/EventParticipant"
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "404": {
+          "description": "Not found Event",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "getEventQuestionCorrectAnswer",
+      "method": "GET",
+      "path": "/events/{event_id}/questions/{question_id}/correct_answer",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "event_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target event ID in UUID format."
+        },
+        {
+          "name": "question_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target event question ID in UUID format."
+        }
+      ],
+      "requestBody": null,
+      "responses": {
+        "200": {
+          "description": "A success response with the correct answer.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventQuestionCorrectAnswer"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "404": {
+          "description": "Not found Correct Answer",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "getEventQuestionResponses",
+      "method": "GET",
+      "path": "/events/{event_id}/questions/{question_id}/responses",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "event_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target event ID in UUID format."
+        },
+        {
+          "name": "question_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target event question ID in UUID format."
+        }
+      ],
+      "requestBody": null,
+      "responses": {
+        "200": {
+          "description": "A success response with the submitted responses.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/EventQuestionResponse"
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "404": {
+          "description": "Not found Event Question",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "getEventQuestions",
+      "method": "GET",
+      "path": "/events/{event_id}/questions",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "event_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target event ID in UUID format."
+        }
+      ],
+      "requestBody": null,
+      "responses": {
+        "200": {
+          "description": "A success response with the event questions.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/EventQuestion"
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "404": {
+          "description": "Not found Event",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "getEvents",
+      "method": "GET",
+      "path": "/events",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [],
+      "requestBody": null,
+      "responses": {
+        "200": {
+          "description": "A success response with events.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "getHealth",
+      "method": "GET",
+      "path": "/health",
+      "security": [],
+      "parameters": [],
+      "requestBody": null,
+      "responses": {
+        "200": {
+          "description": "A success response indicating the server is healthy."
+        }
+      }
+    },
+    {
+      "operationId": "getMe",
+      "method": "GET",
+      "path": "/me",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [],
+      "requestBody": null,
+      "responses": {
+        "200": {
+          "description": "A success response with the current user state.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Me"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "getMyEventQuestionResponse",
+      "method": "GET",
+      "path": "/events/{event_id}/questions/{question_id}/responses/me",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "event_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target event ID in UUID format."
+        },
+        {
+          "name": "question_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target event question ID in UUID format."
+        }
+      ],
+      "requestBody": null,
+      "responses": {
+        "200": {
+          "description": "A success response with the submitted response.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventQuestionResponse"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "404": {
+          "description": "Not found Response",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "getUserOrganizedEvents",
+      "method": "GET",
+      "path": "/users/{user_id}/organized_events",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "user_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target user ID in UUID format."
+        }
+      ],
+      "requestBody": null,
+      "responses": {
+        "200": {
+          "description": "A success response with events organized by the user.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "getUserParticipatingEvents",
+      "method": "GET",
+      "path": "/users/{user_id}/participating_events",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "user_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target user ID in UUID format."
+        }
+      ],
+      "requestBody": null,
+      "responses": {
+        "200": {
+          "description": "A success response with events the user participates in.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "getUserProfile",
+      "method": "GET",
+      "path": "/user_profile/{user_id}",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "user_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target user ID in UUID format."
+        }
+      ],
+      "requestBody": null,
+      "responses": {
+        "200": {
+          "description": "A success response with the latest user profile.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserProfile"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "404": {
+          "description": "Not found User Profile",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "getUsers",
+      "method": "GET",
+      "path": "/users",
+      "security": [],
+      "parameters": [
+        {
+          "name": "ids",
+          "in": "query",
+          "description": "Comma-separated UUIDs of users to return, for example `id1,id2,id3`.",
+          "required": true,
+          "explode": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      ],
+      "requestBody": null,
+      "responses": {
+        "200": {
+          "description": "A success response with matching users.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "getWineRegionTypes",
+      "method": "GET",
+      "path": "/wine/region_types",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [],
+      "requestBody": null,
+      "responses": {
+        "200": {
+          "description": "A success response with wine region types.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/WineRegionType"
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "getWineRegions",
+      "method": "GET",
+      "path": "/wine/regions",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [],
+      "requestBody": null,
+      "responses": {
+        "200": {
+          "description": "A success response with wine regions.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/WineRegion"
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "getWineStyles",
+      "method": "GET",
+      "path": "/wine/styles",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [],
+      "requestBody": null,
+      "responses": {
+        "200": {
+          "description": "A success response with wine styles.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/WineStyle"
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "getWineVarieties",
+      "method": "GET",
+      "path": "/wine/varieties",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [],
+      "requestBody": null,
+      "responses": {
+        "200": {
+          "description": "A success response with wine varieties.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/WineVariety"
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "refreshToken",
+      "method": "POST",
+      "path": "/refreshToken",
+      "security": [],
+      "parameters": [],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "refreshToken": {
+                  "type": "string",
+                  "description": "User refresh token."
+                }
+              },
+              "required": [
+                "refreshToken"
+              ]
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "description": "A success response with refreshed user tokens.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserToken"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "registerEventParticipant",
+      "method": "POST",
+      "path": "/events/{event_id}/participants",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "event_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target event ID in UUID format."
+        }
+      ],
+      "requestBody": null,
+      "responses": {
+        "200": {
+          "description": "A success response with the event participant.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventParticipant"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "404": {
+          "description": "Not found Event",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "revokeToken",
+      "method": "POST",
+      "path": "/revokeToken",
+      "security": [],
+      "parameters": [],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "refreshToken": {
+                  "type": "string",
+                  "description": "User refresh token."
+                }
+              },
+              "required": [
+                "refreshToken"
+              ]
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "description": "A success response."
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "sendConfirmEmail",
+      "method": "POST",
+      "path": "/email/verify/start",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "email",
+          "in": "query",
+          "description": "Email address that receives the one-time password for verification.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "email"
+          }
+        }
+      ],
+      "requestBody": null,
+      "responses": {
+        "200": {
+          "description": "A success response indicating the verification email was sent."
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "sendEmailForToken",
+      "method": "POST",
+      "path": "/token/email/start",
+      "security": [],
+      "parameters": [
+        {
+          "name": "email",
+          "in": "query",
+          "description": "Registered email address that receives the one-time password for login.",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "email"
+          }
+        }
+      ],
+      "requestBody": null,
+      "responses": {
+        "200": {
+          "description": "A success response with the email login OTP challenge.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "string",
+                "contentEncoding": "base64"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "404": {
+          "description": "Not found User",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "updateEvent",
+      "method": "PUT",
+      "path": "/events/{event_id}",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "event_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target event ID in UUID format."
+        }
+      ],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CreateEventRequest"
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "description": "A success response with the latest event revision.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Event"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "404": {
+          "description": "Not found Event",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "updateEventQuestion",
+      "method": "PUT",
+      "path": "/events/{event_id}/questions/{question_id}",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "event_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target event ID in UUID format."
+        },
+        {
+          "name": "question_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target event question ID in UUID format."
+        }
+      ],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CreateEventQuestionRequest"
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "description": "A success response with the latest event question revision.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventQuestion"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "404": {
+          "description": "Not found Event Question",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "updateEventQuestionCorrectAnswer",
+      "method": "PUT",
+      "path": "/events/{event_id}/questions/{question_id}/correct_answer",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "event_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target event ID in UUID format."
+        },
+        {
+          "name": "question_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target event question ID in UUID format."
+        }
+      ],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CreateEventQuestionCorrectAnswerRequest"
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "description": "A success response with the latest correct answer revision.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventQuestionCorrectAnswer"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "404": {
+          "description": "Not found Event Question",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "updateMyEventParticipant",
+      "method": "PUT",
+      "path": "/events/{event_id}/participants/me",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "event_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target event ID in UUID format."
+        }
+      ],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/UpdateEventParticipantRequest"
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "description": "A success response with the updated event participant.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventParticipant"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "404": {
+          "description": "Not found Event Participant",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "operationId": "updateMyEventQuestionResponse",
+      "method": "PUT",
+      "path": "/events/{event_id}/questions/{question_id}/responses/me",
+      "security": [
+        {
+          "bearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "event_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target event ID in UUID format."
+        },
+        {
+          "name": "question_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Target event question ID in UUID format."
+        }
+      ],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CreateEventQuestionResponseRequest"
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "description": "A success response with the latest submitted response revision.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventQuestionResponse"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "A bad request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "404": {
+          "description": "Not found Event Question",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "APIError": {
+        "type": "object",
+        "description": "A machine-readable API error response.",
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Stable snake_case error code for client-side branching."
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional safe diagnostic message."
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "UserToken": {
+        "type": "object",
+        "description": "A value with the User contents.",
+        "properties": {
+          "userID": {
+            "type": "string",
+            "format": "uuid",
+            "description": "User id."
+          },
+          "token": {
+            "type": "string",
+            "description": "User token."
+          },
+          "tokenExpiredDate": {
+            "type": "number",
+            "format": "double",
+            "description": "User token expired date."
+          },
+          "refreshToken": {
+            "type": "string",
+            "description": "User refresh token."
+          },
+          "refreshTokenExpiredDate": {
+            "type": "number",
+            "format": "double",
+            "description": "User refresh token expired date."
+          }
+        },
+        "required": [
+          "userID",
+          "token",
+          "tokenExpiredDate",
+          "refreshToken",
+          "refreshTokenExpiredDate"
+        ]
+      },
+      "User": {
+        "type": "object",
+        "description": "A value with the User contents.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "User id."
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "User email."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "UserProfile": {
+        "type": "object",
+        "description": "A value with the user profile contents.",
+        "properties": {
+          "userID": {
+            "type": "string",
+            "format": "uuid",
+            "description": "User id."
+          },
+          "name": {
+            "type": "string",
+            "description": "User profile name."
+          },
+          "imageURL": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "description": "Image URL for the profile image."
+          },
+          "createdAt": {
+            "type": "number",
+            "format": "double",
+            "description": "User profile created date."
+          }
+        },
+        "required": [
+          "userID",
+          "name",
+          "createdAt"
+        ]
+      },
+      "Me": {
+        "type": "object",
+        "description": "A value with the current user profile and registered email addresses.",
+        "properties": {
+          "userID": {
+            "type": "string",
+            "format": "uuid",
+            "description": "User id."
+          },
+          "userProfile": {
+            "$ref": "#/components/schemas/MeUserProfile",
+            "description": "Current user profile, or null when it is not created yet."
+          },
+          "emails": {
+            "type": "array",
+            "description": "Registered email addresses.",
+            "items": {
+              "$ref": "#/components/schemas/Email"
+            }
+          }
+        },
+        "required": [
+          "userID",
+          "userProfile",
+          "emails"
+        ]
+      },
+      "MeUserProfile": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "description": "A current user profile summary for the authenticated user.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "User profile name."
+          },
+          "imageURL": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "description": "Image URL for the profile image."
+          },
+          "createdAt": {
+            "type": "number",
+            "format": "double",
+            "description": "User profile created date."
+          }
+        },
+        "required": [
+          "name",
+          "createdAt"
+        ]
+      },
+      "Email": {
+        "type": "object",
+        "description": "A registered email address.",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Registered email address."
+          },
+          "createdAt": {
+            "type": "number",
+            "format": "double",
+            "description": "Registered email created date."
+          }
+        },
+        "required": [
+          "email",
+          "createdAt"
+        ]
+      },
+      "CreateUserProfileRequest": {
+        "type": "object",
+        "description": "A request to create a user profile entry.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "User profile name."
+          },
+          "imageID": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Image id for the profile image."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "CreateImageUploadURLResponse": {
+        "type": "object",
+        "description": "A response with a Cloudflare Images direct upload URL.",
+        "properties": {
+          "imageID": {
+            "type": "string",
+            "description": "Cloudflare Images image id."
+          },
+          "uploadURL": {
+            "type": "string",
+            "description": "Cloudflare Images direct upload URL."
+          }
+        },
+        "required": [
+          "imageID",
+          "uploadURL"
+        ]
+      },
+      "CreateImageRequest": {
+        "type": "object",
+        "description": "A request to register an uploaded image.",
+        "properties": {
+          "imageID": {
+            "type": "string",
+            "description": "Cloudflare Images image id."
+          }
+        },
+        "required": [
+          "imageID"
+        ]
+      },
+      "Image": {
+        "type": "object",
+        "description": "A value with the uploaded image contents.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Image id."
+          },
+          "imageID": {
+            "type": "string",
+            "description": "Cloudflare Images image id."
+          },
+          "createdAt": {
+            "type": "number",
+            "format": "double",
+            "description": "Image registered date."
+          }
+        },
+        "required": [
+          "id",
+          "imageID",
+          "createdAt"
+        ]
+      },
+      "Event": {
+        "type": "object",
+        "description": "A blind tasting event.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizerUserID": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "imageID": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "imageURL": {
+            "type": "string",
+            "format": "uri",
+            "description": "Cloudflare Images delivery URL for the event image, when an image is set."
+          },
+          "venueName": {
+            "type": "string"
+          },
+          "venueAddress": {
+            "$ref": "#/components/schemas/PostalAddress"
+          },
+          "venueCoordinate": {
+            "$ref": "#/components/schemas/GeoCoordinate"
+          },
+          "registrationPeriod": {
+            "$ref": "#/components/schemas/DateTimePeriod"
+          },
+          "eventPeriod": {
+            "$ref": "#/components/schemas/DateTimePeriod"
+          },
+          "answersPublishedAt": {
+            "type": "number",
+            "format": "double"
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "entryFee": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/EventVisibility"
+          },
+          "publishedAt": {
+            "type": "number",
+            "format": "double"
+          },
+          "canceledAt": {
+            "type": "number",
+            "format": "double"
+          },
+          "regionScoreRules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventRegionScoreRule"
+            }
+          },
+          "createdAt": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "required": [
+          "id",
+          "organizerUserID",
+          "title",
+          "body",
+          "venueName",
+          "venueAddress",
+          "eventPeriod",
+          "visibility",
+          "regionScoreRules",
+          "createdAt"
+        ]
+      },
+      "CreateEventRequest": {
+        "type": "object",
+        "description": "A request to create a blind tasting event.",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "imageID": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "venueName": {
+            "type": "string"
+          },
+          "venueAddress": {
+            "$ref": "#/components/schemas/PostalAddress"
+          },
+          "venueCoordinate": {
+            "$ref": "#/components/schemas/GeoCoordinate"
+          },
+          "registrationPeriod": {
+            "$ref": "#/components/schemas/DateTimePeriod"
+          },
+          "eventPeriod": {
+            "$ref": "#/components/schemas/DateTimePeriod"
+          },
+          "answersPublishedAt": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "For PUT requests, omit or set null to clear."
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "entryFee": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/EventVisibility"
+          },
+          "publishedAt": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "For PUT requests, omit or set null to clear."
+          },
+          "canceledAt": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "For PUT requests, omit or set null to clear."
+          },
+          "regionScoreRules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateEventRegionScoreRuleRequest"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "body",
+          "venueName",
+          "venueAddress",
+          "eventPeriod",
+          "visibility"
+        ]
+      },
+      "EventRegionScoreRule": {
+        "type": "object",
+        "description": "A point rule for matching a wine region type in an event.",
+        "properties": {
+          "wineRegionTypeID": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "required": [
+          "wineRegionTypeID",
+          "points",
+          "createdAt"
+        ]
+      },
+      "CreateEventRegionScoreRuleRequest": {
+        "type": "object",
+        "description": "A request item for an event wine region type score rule.",
+        "properties": {
+          "wineRegionTypeID": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "wineRegionTypeID",
+          "points"
+        ]
+      },
+      "DateTimePeriod": {
+        "type": "object",
+        "description": "A date-time period represented by start and end instants.",
+        "properties": {
+          "startsAt": {
+            "type": "number",
+            "format": "double"
+          },
+          "endsAt": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "required": [
+          "startsAt",
+          "endsAt"
+        ]
+      },
+      "PostalAddress": {
+        "type": "object",
+        "description": "A structured postal address for native client formatting.",
+        "properties": {
+          "addressLine1": {
+            "type": "string"
+          },
+          "addressLine2": {
+            "type": "string"
+          },
+          "locality": {
+            "type": "string"
+          },
+          "administrativeArea": {
+            "type": "string"
+          },
+          "postalCode": {
+            "type": "string"
+          },
+          "countryCode": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 country code."
+          }
+        },
+        "required": [
+          "addressLine1",
+          "countryCode"
+        ]
+      },
+      "GeoCoordinate": {
+        "type": "object",
+        "description": "A geographic coordinate for map display.",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ]
+      },
+      "Money": {
+        "type": "object",
+        "description": "A currency amount for locale-aware currency formatting.",
+        "properties": {
+          "minorAmount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Amount in the minor currency unit, such as cents."
+          },
+          "currencyCode": {
+            "type": "string",
+            "description": "ISO 4217 currency code."
+          }
+        },
+        "required": [
+          "minorAmount",
+          "currencyCode"
+        ]
+      },
+      "EventVisibility": {
+        "type": "string",
+        "enum": [
+          "public",
+          "unlisted",
+          "private"
+        ]
+      },
+      "EventParticipant": {
+        "type": "object",
+        "description": "A user's registration for an event.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventID": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userID": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/EventParticipantStatus"
+          },
+          "createdAt": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "required": [
+          "id",
+          "eventID",
+          "userID",
+          "status",
+          "createdAt"
+        ]
+      },
+      "EventParticipantStatus": {
+        "type": "string",
+        "enum": [
+          "registered",
+          "waitlisted",
+          "canceled",
+          "attended"
+        ]
+      },
+      "UpdateEventParticipantRequest": {
+        "type": "object",
+        "description": "A request to update the authenticated user's participation status.",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/EventParticipantStatus"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "EventQuestion": {
+        "type": "object",
+        "description": "A question in a blind tasting event.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventID": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "questionNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "imageID": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "imageURL": {
+            "type": "string",
+            "format": "uri",
+            "description": "Cloudflare Images delivery URL for the question image, when an image is set."
+          },
+          "note": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "required": [
+          "id",
+          "eventID",
+          "questionNumber",
+          "createdAt"
+        ]
+      },
+      "CreateEventQuestionRequest": {
+        "type": "object",
+        "description": "A request to create an event question.",
+        "properties": {
+          "questionNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "imageID": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "questionNumber"
+        ]
+      },
+      "CreateEventQuestionCorrectAnswerRequest": {
+        "type": "object",
+        "description": "A request to create the correct answer for a question.",
+        "properties": {
+          "wineRegionID": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vintage": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "alcoholByVolume": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "wineVarietyIDs": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "wineVarietyIDs"
+        ]
+      },
+      "EventQuestionCorrectAnswer": {
+        "type": "object",
+        "description": "The correct answer for an event question.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventQuestionID": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "wineRegionID": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vintage": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "alcoholByVolume": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "wineVarietyIDs": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "createdAt": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "required": [
+          "id",
+          "eventQuestionID",
+          "wineVarietyIDs",
+          "createdAt"
+        ]
+      },
+      "CreateEventQuestionResponseRequest": {
+        "type": "object",
+        "description": "A request to submit a response for a question.",
+        "properties": {
+          "wineRegionID": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vintage": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "alcoholByVolume": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "note": {
+            "type": "string"
+          },
+          "wineVarietyIDs": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "wineVarietyIDs"
+        ]
+      },
+      "EventQuestionResponse": {
+        "type": "object",
+        "description": "A submitted response for a question.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventQuestionID": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userID": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "wineRegionID": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vintage": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "alcoholByVolume": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "note": {
+            "type": "string"
+          },
+          "wineVarietyIDs": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "submittedAt": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "required": [
+          "id",
+          "eventQuestionID",
+          "userID",
+          "wineVarietyIDs",
+          "submittedAt"
+        ]
+      },
+      "WineStyle": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name"
+        ]
+      },
+      "WineVariety": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "wineStyleIDs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "wineStyleIDs"
+        ]
+      },
+      "WineRegionType": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name"
+        ]
+      },
+      "WineRegion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "parentRegionID": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "wineRegionTypeID": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "wineRegionTypeID",
+          "name"
+        ]
+      },
+      "AppleAppSiteAssociation": {
+        "type": "object",
+        "description": "Apple App Site Association document.",
+        "properties": {
+          "webcredentials": {
+            "$ref": "#/components/schemas/WebCredentials",
+            "description": "Web credentials configuration."
+          },
+          "appclips": {
+            "$ref": "#/components/schemas/AppClips",
+            "description": "App Clips configuration."
+          },
+          "applinks": {
+            "$ref": "#/components/schemas/AppLinks",
+            "description": "Universal Links configuration."
+          }
+        }
+      },
+      "WebCredentials": {
+        "type": "object",
+        "description": "Web credentials configuration.",
+        "properties": {
+          "apps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "App IDs (e.g., TEAMID.com.example.app)."
+          }
+        }
+      },
+      "AppClips": {
+        "type": "object",
+        "description": "App Clips configuration.",
+        "properties": {
+          "apps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "App Clip bundle IDs."
+          }
+        }
+      },
+      "AppLinks": {
+        "type": "object",
+        "description": "Universal Links configuration.",
+        "properties": {
+          "details": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppLinkDetail"
+            }
+          }
+        }
+      },
+      "AppLinkDetail": {
+        "type": "object",
+        "description": "Universal Link detail entry.",
+        "properties": {
+          "appIDs": {
+            "type": "array",
+            "description": "App IDs.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "components": {
+            "type": "array",
+            "description": "Path components.",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AddPasskey": {
+        "type": "object",
+        "description": "Passkey registration payload from `navigator.credentials.create`.",
+        "properties": {
+          "challenge": {
+            "type": "string",
+            "description": "Base64URL-encoded challenge issued by the server."
+          },
+          "id": {
+            "type": "string",
+            "description": "Credential identifier encoded in Base64URL."
+          },
+          "rawId": {
+            "type": "string",
+            "description": "Raw credential identifier in Base64URL format."
+          },
+          "type": {
+            "type": "string",
+            "description": "Credential type reported by the browser."
+          },
+          "response": {
+            "$ref": "#/components/schemas/AuthenticatorAttestation"
+          }
+        },
+        "required": [
+          "challenge",
+          "id",
+          "rawId",
+          "type",
+          "response"
+        ]
+      },
+      "AuthenticatorAttestation": {
+        "type": "object",
+        "description": "Authenticator attestation response.",
+        "properties": {
+          "clientDataJSON": {
+            "type": "string",
+            "description": "Client Data JSON."
+          },
+          "attestationObject": {
+            "type": "string",
+            "description": "Attestation Object."
+          }
+        },
+        "required": [
+          "clientDataJSON",
+          "attestationObject"
+        ]
+      },
+      "AuthenticatorAssertion": {
+        "type": "object",
+        "description": "Authenticator assertion response for passkey authentication.",
+        "properties": {
+          "clientDataJSON": {
+            "type": "string",
+            "description": "Client Data JSON."
+          },
+          "authenticatorData": {
+            "type": "string",
+            "description": "Authenticator data returned by the authenticator."
+          },
+          "signature": {
+            "type": "string",
+            "description": "Signature generated by the authenticator."
+          },
+          "userHandle": {
+            "type": "string",
+            "description": "Base64URL-encoded registration user.id identifying the credential owner's UUID.\nExisting native clients use the 16 UUID bytes; web clients use the UTF-8 standard UUID string, case-insensitively.\nBoth encodings must identify the same owner of the verified credential."
+          },
+          "attestationObject": {
+            "type": "string",
+            "description": "Base64URL-encoded user handle."
+          }
+        },
+        "required": [
+          "clientDataJSON",
+          "authenticatorData",
+          "signature",
+          "userHandle"
+        ]
+      },
+      "CreatePasskeyTokenRequest": {
+        "type": "object",
+        "description": "Passkey authentication payload from `navigator.credentials.get`.",
+        "properties": {
+          "challenge": {
+            "type": "string",
+            "description": "Base64URL-encoded challenge issued by the server."
+          },
+          "id": {
+            "type": "string",
+            "description": "Credential identifier encoded in Base64URL."
+          },
+          "rawId": {
+            "type": "string",
+            "description": "Raw credential identifier in Base64URL format."
+          },
+          "type": {
+            "type": "string",
+            "description": "Credential type reported by the browser."
+          },
+          "authenticatorAttachment": {
+            "type": "string",
+            "description": "Authenticator attachment modality, when available."
+          },
+          "response": {
+            "$ref": "#/components/schemas/AuthenticatorAssertion"
+          }
+        },
+        "required": [
+          "challenge",
+          "id",
+          "rawId",
+          "type",
+          "response"
+        ]
+      },
+      "CreateEmailTokenRequest": {
+        "type": "object",
+        "description": "Email authentication payload",
+        "properties": {
+          "challenge": {
+            "type": "string",
+            "description": "Base64URL-encoded challenge issued by the server."
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Email address used for OTP authentication."
+          },
+          "otp": {
+            "type": "string",
+            "description": "One-time password sent to the email address."
+          }
+        },
+        "required": [
+          "challenge",
+          "email",
+          "otp"
+        ]
+      },
+      "ConfirmEmailRequest": {
+        "type": "object",
+        "description": "Email verification payload.",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Email address being verified for the authenticated user."
+          },
+          "otp": {
+            "type": "string",
+            "description": "One-time password sent to the email address."
+          }
+        },
+        "required": [
+          "email",
+          "otp"
+        ]
+      }
+    }
+  }
+}

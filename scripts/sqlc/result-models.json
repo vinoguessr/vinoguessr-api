@@ -1,0 +1,225 @@
+{
+  "EventParticipantRecord": {
+    "fields": [
+      "id",
+      "eventID",
+      "userID",
+      "status",
+      "createdAt"
+    ],
+    "types": {
+      "status": "EventParticipantRecord.Status"
+    }
+  },
+  "EventQuestionCorrectAnswerRecord": {
+    "fields": [
+      "id",
+      "eventQuestionID",
+      "createdAt"
+    ],
+    "types": {}
+  },
+  "EventQuestionCorrectAnswerRevisionRecord": {
+    "fields": [
+      "id",
+      "eventQuestionCorrectAnswerID",
+      "wineRegionID",
+      "vintage",
+      "alcoholByVolume",
+      "createdAt"
+    ],
+    "types": {}
+  },
+  "EventQuestionCorrectAnswerVarietyRecord": {
+    "fields": [
+      "eventQuestionCorrectAnswerRevisionID",
+      "wineVarietyID",
+      "createdAt"
+    ],
+    "types": {}
+  },
+  "EventQuestionRecord": {
+    "fields": [
+      "id",
+      "eventID",
+      "questionNumber",
+      "createdAt"
+    ],
+    "types": {}
+  },
+  "EventQuestionResponseRecord": {
+    "fields": [
+      "id",
+      "eventQuestionID",
+      "userID",
+      "createdAt"
+    ],
+    "types": {}
+  },
+  "EventQuestionResponseRevisionRecord": {
+    "fields": [
+      "id",
+      "eventQuestionResponseID",
+      "wineRegionID",
+      "vintage",
+      "alcoholByVolume",
+      "note",
+      "submittedAt"
+    ],
+    "types": {}
+  },
+  "EventQuestionResponseVarietyRecord": {
+    "fields": [
+      "eventQuestionResponseRevisionID",
+      "wineVarietyID",
+      "createdAt"
+    ],
+    "types": {}
+  },
+  "EventQuestionRevisionRecord": {
+    "fields": [
+      "id",
+      "eventQuestionID",
+      "imageID",
+      "note",
+      "createdAt"
+    ],
+    "types": {}
+  },
+  "EventRecord": {
+    "fields": [
+      "id",
+      "organizerUserID",
+      "createdAt"
+    ],
+    "types": {}
+  },
+  "EventRegionScoreRuleRecord": {
+    "fields": [
+      "eventID",
+      "wineRegionTypeID",
+      "points",
+      "createdAt"
+    ],
+    "types": {}
+  },
+  "EventRevisionRecord": {
+    "fields": [
+      "id",
+      "eventID",
+      "title",
+      "body",
+      "imageID",
+      "venueName",
+      "venueAddressLine1",
+      "venueAddressLine2",
+      "venueLocality",
+      "venueAdministrativeArea",
+      "venuePostalCode",
+      "venueCountryCode",
+      "venueLatitude",
+      "venueLongitude",
+      "registrationStartsAt",
+      "registrationEndsAt",
+      "startsAt",
+      "endsAt",
+      "answersPublishedAt",
+      "capacity",
+      "entryFeeMinorAmount",
+      "entryFeeCurrencyCode",
+      "visibility",
+      "publishedAt",
+      "canceledAt",
+      "createdAt"
+    ],
+    "types": {
+      "visibility": "EventRecord.Visibility"
+    }
+  },
+  "ImageRecord": {
+    "fields": [
+      "id",
+      "userID",
+      "cloudflareImageID",
+      "createdAt"
+    ],
+    "types": {}
+  },
+  "StoredPasskeyCredential": {
+    "fields": [
+      "userID",
+      "publicKey"
+    ],
+    "types": {
+      "publicKey": "[UInt8]"
+    }
+  },
+  "User": {
+    "fields": [
+      "id"
+    ],
+    "types": {}
+  },
+  "UserEmail": {
+    "fields": [
+      "userID",
+      "email",
+      "createdAt"
+    ],
+    "types": {}
+  },
+  "UserProfileRecord": {
+    "fields": [
+      "id",
+      "userID",
+      "imageID",
+      "name",
+      "createdAt"
+    ],
+    "types": {}
+  },
+  "WineRegionRecord": {
+    "fields": [
+      "id",
+      "parentRegionID",
+      "wineRegionTypeID",
+      "name",
+      "createdAt"
+    ],
+    "types": {}
+  },
+  "WineRegionTypeRecord": {
+    "fields": [
+      "id",
+      "code",
+      "name",
+      "createdAt"
+    ],
+    "types": {}
+  },
+  "WineStyleRecord": {
+    "fields": [
+      "id",
+      "code",
+      "name",
+      "createdAt"
+    ],
+    "types": {}
+  },
+  "WineVarietyRecord": {
+    "fields": [
+      "id",
+      "name",
+      "createdAt"
+    ],
+    "types": {}
+  },
+  "WineVarietyStyleRecord": {
+    "fields": [
+      "wineVarietyID",
+      "wineStyleID",
+      "createdAt"
+    ],
+    "types": {}
+  }
+}

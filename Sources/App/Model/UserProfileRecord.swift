@@ -1,14 +1,17 @@
 import Foundation
-import PostgreSQL
-import SQL
-import SQL_Foundation_Integration
-import SQL_Macros
 
-@Table("user_profiles")
-struct UserProfileRecord: Codable, Identifiable, Hashable {
+struct UserProfileRecord: Codable, Identifiable, Hashable, Sendable {
   var id: UUID
-  @Column("user_id") var userID: UUID
-  @Column("image_id") var imageID: UUID?
+  var userID: UUID
+  var imageID: UUID?
   var name: String
-  @Column("created_at") var createdAt: Date
+  var createdAt: Date
+
+  enum CodingKeys: String, CodingKey {
+    case id
+    case userID = "user_id"
+    case imageID = "image_id"
+    case name
+    case createdAt = "created_at"
+  }
 }

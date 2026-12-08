@@ -1,6 +1,8 @@
 .build
+**/.build
 .git
 .swiftpm
+**/.swiftpm
 .devContainer
 Packages
 *.xcodeproj
