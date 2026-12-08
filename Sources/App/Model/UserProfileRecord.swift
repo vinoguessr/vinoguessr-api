@@ -15,5 +15,3 @@ struct UserProfileRecord: Codable, Identifiable, Hashable, Sendable {
     case createdAt = "created_at"
   }
 }
-
-extension UserProfileRecord: DatabaseRecord { static let table = "user_profiles" }

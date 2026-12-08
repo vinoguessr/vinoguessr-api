@@ -13,5 +13,3 @@ struct ImageRecord: Codable, Identifiable, Hashable, Sendable {
     case createdAt = "created_at"
   }
 }
-
-extension ImageRecord: DatabaseRecord { static let table = "images" }

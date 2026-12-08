@@ -11,5 +11,3 @@ struct UserEmail: Codable, Hashable, Sendable {
     case createdAt = "created_at"
   }
 }
-
-extension UserEmail: DatabaseRecord { static let table = "user_email" }

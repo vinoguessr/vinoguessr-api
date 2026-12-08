@@ -270,7 +270,7 @@ struct AuthenticationService: Sendable {
   func createUser() async throws -> AuthenticationTokens {
     try await safe {
       let id = Foundation.UUID()
-      try await database.execute("INSERT INTO users (id) VALUES ($1::uuid)", id.uuidString)
+      try await SQLSession.pool(database).createUser(id)
       return try issueTokens(userID: id)
     }
   }
@@ -365,8 +365,7 @@ struct AuthenticationService: Sendable {
           challenge: challenge, credentialCreationData: request, requireUserVerification: false,
           supportedPublicKeyAlgorithms: .supported, pemRootCertificatesByFormat: [:],
           confirmCredentialIDNotRegisteredYet: { id in
-            let exists = try await database.first(
-              Int.self, "SELECT 1 FROM passkey_credentials WHERE id=$1", id)
+            let exists = try await SQLSession.pool(database).findPasskeyCredentialExists(id).first
             guard exists == nil else { throw RegistrationFailure.duplicateCredential }
             return true
           })
@@ -377,12 +376,10 @@ struct AuthenticationService: Sendable {
       }
       do {
         try await database.transaction { transaction in
-          try await transaction.execute(
-            "INSERT INTO passkey_credentials (id,user_id,public_key) VALUES ($1,$2::uuid,$3::bytea)",
-            request.id.asString(), userID.uuidString, AuthBytes(value: credential.publicKey))
-          try await transaction.execute(
-            "INSERT INTO passkey_credential_sign_counts (id,passkey_credential_id,sign_count) VALUES ($1::uuid,$2,$3)",
-            Foundation.UUID().uuidString, request.id.asString(), Int64(credential.signCount))
+          try await SQLSession.transaction(transaction).createPasskeyCredential(
+            request.id.asString(), userID, Data(credential.publicKey))
+          try await SQLSession.transaction(transaction).createPasskeySignCount(
+            Foundation.UUID(), request.id.asString(), Int64(credential.signCount))
         }
       } catch let error as PostgresClientError {
         if case .postgres(.server(let fields)) = error,
@@ -401,32 +398,24 @@ struct AuthenticationService: Sendable {
     try await safe {
       let request = try JSONDecoder().decode(AuthenticationCredential.self, from: body.bytes)
       let challenge = try await consumeChallenge(body.value.challenge, userID: nil)
-      struct Stored: Decodable {
-        let userID: String
-        let publicKey: [UInt8]
-      }
       let id = try await database.transaction { transaction -> Foundation.UUID in
         guard
-          let stored = try await transaction.first(
-            Stored.self,
-            "SELECT user_id::text AS \"userID\",public_key AS \"publicKey\" FROM passkey_credentials WHERE id=$1 FOR UPDATE",
-            request.id.asString()), let userID = Foundation.UUID(uuidString: stored.userID),
+          let stored = try await SQLSession.transaction(transaction).lockPasskeyCredential(
+            request.id.asString()
+          ).first, let userID = Foundation.UUID(uuidString: stored.userID),
           PasskeyInputValidation.userHandle(request.response.userHandle, belongsTo: userID)
         else { throw AppError(status: .badRequest, code: "invalid_request") }
-        let counter = try await transaction.first(
-          Int64.self,
-          "SELECT sign_count FROM passkey_credential_sign_counts WHERE passkey_credential_id=$1 ORDER BY sign_count DESC,id DESC LIMIT 1",
-          request.id.asString())
+        let counter = try await SQLSession.transaction(transaction).findLatestPasskeySignCount(
+          request.id.asString()
+        ).first
         guard let counter, let current = UInt32(exactly: counter) else {
           throw AppError(status: .badRequest, code: "invalid_request")
         }
         let verified = try webAuthn.finishAuthentication(
           credential: request, expectedChallenge: challenge, credentialPublicKey: stored.publicKey,
           credentialCurrentSignCount: current, requireUserVerification: false)
-        try await transaction.execute(
-          "INSERT INTO passkey_credential_sign_counts (id,passkey_credential_id,sign_count) VALUES ($1::uuid,$2,$3)",
-          Foundation.UUID().uuidString, verified.credentialID.asString(),
-          Int64(verified.newSignCount))
+        try await SQLSession.transaction(transaction).createPasskeySignCount(
+          Foundation.UUID(), verified.credentialID.asString(), Int64(verified.newSignCount))
         return userID
       }
       return try issueTokens(userID: id)
@@ -439,7 +428,7 @@ struct AuthenticationService: Sendable {
         throw AppError(status: .badRequest, code: "invalid_request")
       }
       guard
-        try await database.first(Int.self, "SELECT 1 FROM user_email WHERE email=$1", email) != nil
+        try await SQLSession.pool(database).findEmailExists(email).first != nil
       else {
         return ""
       }
@@ -485,8 +474,7 @@ struct AuthenticationService: Sendable {
         throw AppError(status: .unauthorized, code: "unauthorized")
       }
       guard
-        let text = try await database.first(
-          String.self, "SELECT user_id::text FROM user_email WHERE email=$1", email),
+        let text = try await SQLSession.pool(database).findEmailUserID(email).first,
         let id = Foundation.UUID(uuidString: text)
       else { throw AppError(status: .notFound, code: "not_found") }
       return try issueTokens(userID: id)
@@ -531,9 +519,7 @@ struct AuthenticationService: Sendable {
       else {
         throw AppError(status: .unauthorized, code: "unauthorized")
       }
-      try await database.execute(
-        "INSERT INTO user_email (user_id,email) VALUES ($1::uuid,$2) ON CONFLICT (user_id,email) DO NOTHING",
-        userID.uuidString, email)
+      try await SQLSession.pool(database).createUserEmailIfAbsent(userID, email)
       try await cache.del("user:\(userID.uuidString)")
     }
   }
@@ -547,9 +533,9 @@ struct AuthenticationService: Sendable {
 
 private enum RegistrationFailure: Error { case duplicateCredential }
 
-private struct AuthBytes: PostgresBindable {
-  let value: [UInt8]
-  var postgresValue: PostgresValue { .binary(value, type: PostgresType.bytea) }
+struct StoredPasskeyCredential: Decodable {
+  var userID: String
+  var publicKey: [UInt8]
 }
 
 func registerAuthenticationRoutes(app: Application, service: AuthenticationService) {

@@ -38,24 +38,63 @@ struct BusinessService: Sendable {
     guard parsed.count == ids.count else {
       throw AppError(status: .badRequest, code: "bad_request")
     }
-    var records: [User] = []
-    for id in Set(parsed) {
-      let key = "user:\(id.uuidString)"
-      if let record = await cached(User.self, key: key) {
-        records.append(record)
-        continue
+    let uniqueIDs = Array(Set(parsed))
+    guard !uniqueIDs.isEmpty else { return [] }
+    var records: [UUID: User] = [:]
+    do {
+      let replies = try await cache.pipeline(
+        uniqueIDs.map {
+          RedisCommand("GETEX", "user:\($0.uuidString)", "EX", 600)
+        })
+      for (id, reply) in zip(uniqueIDs, replies) {
+        do {
+          if case .error(let error) = reply { throw error }
+          guard let bytes = reply.bytes else { continue }
+          let record = try JSONDecoder().decode(User.self, from: Data(bytes))
+          if record.id == id { records[id] = record }
+        } catch {
+          logger.warning(
+            "Cache read failed",
+            metadata: AppLogMetadata.make(eventName: "cache.read_failed", error: error))
+        }
       }
-      if let record = try await database.first(User.self, "SELECT * FROM users WHERE id=$1", id) {
-        records.append(record)
-        await store(record, key: key)
+    } catch {
+      logger.warning(
+        "Cache read failed",
+        metadata: AppLogMetadata.make(eventName: "cache.read_failed", error: error))
+    }
+    let missingIDs = uniqueIDs.filter { records[$0] == nil }
+    if !missingIDs.isEmpty {
+      let idsJSON = String(
+        decoding: try JSONEncoder().encode(missingIDs.map(\.uuidString)), as: UTF8.self)
+      let fetched = try await SQLSession.pool(database).listUsersByIDs(idsJSON)
+      for record in fetched { records[record.id] = record }
+      if !fetched.isEmpty {
+        do {
+          let writes = try fetched.map {
+            RedisCommand(
+              "SET", "user:\($0.id.uuidString)", Array(try JSONEncoder().encode($0)), "EX", 600)
+          }
+          let replies = try await cache.pipeline(writes)
+          for reply in replies {
+            if case .error(let error) = reply {
+              logger.warning(
+                "Cache write failed",
+                metadata: AppLogMetadata.make(eventName: "cache.write_failed", error: error))
+            }
+          }
+        } catch {
+          logger.warning(
+            "Cache write failed",
+            metadata: AppLogMetadata.make(eventName: "cache.write_failed", error: error))
+        }
       }
     }
-    return records.map { .init(id: $0.id.uuidString) }
+    return parsed.compactMap { records[$0] }.map { .init(id: $0.id.uuidString) }
   }
 
   func me(userID: UUID) async throws -> Components.Schemas.Me {
-    let emails = try await database.query(
-      UserEmail.self, "SELECT * FROM user_email WHERE user_id=$1 ORDER BY created_at,email", userID)
+    let emails = try await SQLSession.pool(database).listUserEmails(userID)
     let profile = try await profile(userID: userID)
     return .init(
       userID: userID.uuidString,
@@ -74,10 +113,7 @@ struct BusinessService: Sendable {
       record = cached
     } else {
       guard
-        let saved = try await database.first(
-          UserProfileRecord.self,
-          "SELECT * FROM user_profiles WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1",
-          userID)
+        let saved = try await SQLSession.pool(database).findLatestUserProfile(userID).first
       else { return nil }
       record = saved
       await store(record, key: key)
@@ -121,9 +157,7 @@ struct BusinessService: Sendable {
   func createImage(userID: UUID, body: Components.Schemas.CreateImageRequest) async throws
     -> Components.Schemas.Image
   {
-    if let image = try await database.first(
-      ImageRecord.self, "SELECT * FROM images WHERE cloudflare_image_id=$1", body.imageID)
-    {
+    if let image = try await SQLSession.pool(database).findCloudflareImage(body.imageID).first {
       guard image.userID == userID else { throw AppError(status: .badRequest, code: "bad_request") }
       return .init(
         id: image.id.uuidString, imageID: image.cloudflareImageID,
@@ -132,12 +166,9 @@ struct BusinessService: Sendable {
     try await cloudflareImagesClient.verifyUploadedImage(id: body.imageID, userID: userID)
     let id = UUID()
     let createdAt = Date()
-    _ = try await database.execute(
-      "INSERT INTO images (id,user_id,cloudflare_image_id,created_at) VALUES($1,$2,$3,$4) ON CONFLICT (cloudflare_image_id) DO NOTHING",
-      id, userID, body.imageID, createdAt)
+    _ = try await SQLSession.pool(database).createImageIfAbsent(id, userID, body.imageID, createdAt)
     guard
-      let image = try await database.first(
-        ImageRecord.self, "SELECT * FROM images WHERE cloudflare_image_id=$1", body.imageID),
+      let image = try await SQLSession.pool(database).findCloudflareImage(body.imageID).first,
       image.userID == userID
     else { throw AppError(status: .badRequest, code: "bad_request") }
     return .init(
@@ -148,8 +179,7 @@ struct BusinessService: Sendable {
   func imageRecord(imageID: UUID) async throws -> ImageRecord? {
     let key = "image:\(imageID.uuidString)"
     if let image = await cached(ImageRecord.self, key: key) { return image }
-    let image = try await database.first(
-      ImageRecord.self, "SELECT * FROM images WHERE id=$1", imageID)
+    let image = try await SQLSession.pool(database).findImage(imageID).first
     if let image { await store(image, key: key) }
     return image
   }
@@ -174,23 +204,20 @@ struct BusinessService: Sendable {
   }
 
   func wineStyles() async throws -> [Components.Schemas.WineStyle] {
-    try await database.query(WineStyleRecord.self, "SELECT * FROM wine_styles ORDER BY name").map(
+    try await SQLSession.pool(database).listWineStyles().map(
       Components.Schemas.WineStyle.init)
   }
   func wineRegionTypes() async throws -> [Components.Schemas.WineRegionType] {
-    try await database.query(
-      WineRegionTypeRecord.self, "SELECT * FROM wine_region_types ORDER BY name"
-    ).map(Components.Schemas.WineRegionType.init)
+    try await SQLSession.pool(database).listWineRegionTypes().map(
+      Components.Schemas.WineRegionType.init)
   }
   func wineRegions() async throws -> [Components.Schemas.WineRegion] {
-    try await database.query(WineRegionRecord.self, "SELECT * FROM wine_regions ORDER BY name").map(
+    try await SQLSession.pool(database).listWineRegions().map(
       Components.Schemas.WineRegion.init)
   }
   func wineVarieties() async throws -> [Components.Schemas.WineVariety] {
-    let varieties = try await database.query(
-      WineVarietyRecord.self, "SELECT * FROM wine_varieties ORDER BY name")
-    let links = try await database.query(
-      WineVarietyStyleRecord.self, "SELECT * FROM wine_variety_styles")
+    let varieties = try await SQLSession.pool(database).listWineVarieties()
+    let links = try await SQLSession.pool(database).listWineVarietyStyles()
     let groups = Dictionary(grouping: links, by: \.wineVarietyID)
     return varieties.map {
       .init(

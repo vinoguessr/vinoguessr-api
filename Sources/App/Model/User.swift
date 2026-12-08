@@ -7,5 +7,3 @@ struct User: Codable, Identifiable, Hashable, Sendable {
     case id
   }
 }
-
-extension User: DatabaseRecord { static let table = "users" }

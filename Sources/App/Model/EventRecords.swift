@@ -300,40 +300,6 @@ struct EventQuestionResponseVarietyRecord: Codable, Hashable, Sendable {
   }
 }
 
-extension EventRecord: DatabaseRecord { static let table = "events" }
-extension EventRevisionRecord: DatabaseRecord { static let table = "event_revisions" }
-extension EventParticipantRecord: DatabaseRecord { static let table = "event_participants" }
-extension EventQuestionRecord: DatabaseRecord { static let table = "event_questions" }
-extension EventQuestionRevisionRecord: DatabaseRecord {
-  static let table = "event_question_revisions"
-}
-extension EventRegionScoreRuleRecord: DatabaseRecord {
-  static let table = "event_region_score_rules"
-}
-extension WineStyleRecord: DatabaseRecord { static let table = "wine_styles" }
-extension WineVarietyRecord: DatabaseRecord { static let table = "wine_varieties" }
-extension WineVarietyStyleRecord: DatabaseRecord { static let table = "wine_variety_styles" }
-extension WineRegionTypeRecord: DatabaseRecord { static let table = "wine_region_types" }
-extension WineRegionRecord: DatabaseRecord { static let table = "wine_regions" }
-extension EventQuestionCorrectAnswerRecord: DatabaseRecord {
-  static let table = "event_question_correct_answers"
-}
-extension EventQuestionCorrectAnswerRevisionRecord: DatabaseRecord {
-  static let table = "event_question_correct_answer_revisions"
-}
-extension EventQuestionCorrectAnswerVarietyRecord: DatabaseRecord {
-  static let table = "event_question_correct_answer_revision_varieties"
-}
-extension EventQuestionResponseRecord: DatabaseRecord {
-  static let table = "event_question_responses"
-}
-extension EventQuestionResponseRevisionRecord: DatabaseRecord {
-  static let table = "event_question_response_revisions"
-}
-extension EventQuestionResponseVarietyRecord: DatabaseRecord {
-  static let table = "event_question_response_revision_varieties"
-}
-
 extension EventRecord.Visibility: PostgresCellConvertible {
   init(postgresRepresentation value: String) throws {
     guard let parsed = Self(rawValue: value) else {

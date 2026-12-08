@@ -395,18 +395,11 @@ extension BusinessService {
   {
     let db = session ?? .pool(database)
     guard
-      let event = try await db.query(EventRecord.self, "SELECT * FROM events WHERE id=$1", eventID)
+      let event = try await db.findEvent(eventID)
         .first,
-      let revision = try await db.query(
-        EventRevisionRecord.self,
-        "SELECT * FROM event_revisions WHERE event_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1",
-        eventID
-      ).first
+      let revision = try await db.findLatestEventRevision(eventID).first
     else { return nil }
-    let rules = try await db.query(
-      EventRegionScoreRuleRecord.self,
-      "SELECT * FROM event_region_score_rules WHERE event_id=$1 ORDER BY wine_region_type_id",
-      eventID)
+    let rules = try await db.listEventRegionScoreRules(eventID)
     return EventSnapshot(event: event, revision: revision, regionScoreRules: rules)
   }
 
@@ -418,15 +411,11 @@ extension BusinessService {
   }
 
   fileprivate func activeParticipantExists(eventID: UUID, userID: UUID) async throws -> Bool {
-    try await database.first(
-      EventParticipantRecord.self,
-      "SELECT * FROM event_participants WHERE event_id=$1 AND user_id=$2 AND status IN ('registered','attended') LIMIT 1",
-      eventID, userID) != nil
+    try await SQLSession.pool(database).findActiveParticipant(eventID, userID).first != nil
   }
 
   fileprivate func ownedImageExists(imageID: UUID, userID: UUID) async throws -> Bool {
-    try await database.first(
-      ImageRecord.self, "SELECT * FROM images WHERE id=$1 AND user_id=$2", imageID, userID) != nil
+    try await SQLSession.pool(database).findOwnedImage(imageID, userID).first != nil
   }
 
   fileprivate func requireOrganizer(eventID: UUID, userID: UUID) async throws -> EventSnapshot {
@@ -439,9 +428,7 @@ extension BusinessService {
   fileprivate func eventQuestion(questionID: UUID, eventID: UUID) async throws
     -> EventQuestionRecord?
   {
-    try await database.first(
-      EventQuestionRecord.self, "SELECT * FROM event_questions WHERE id=$1 AND event_id=$2",
-      questionID, eventID)
+    try await SQLSession.pool(database).findEventQuestion(questionID, eventID).first
   }
 
   fileprivate func makeEvent(_ snapshot: EventSnapshot) async -> Components.Schemas.Event {
@@ -461,26 +448,16 @@ extension BusinessService {
   {
     let events: [EventRecord]
     if let organizer {
-      events = try await database.query(
-        EventRecord.self, "SELECT * FROM events WHERE organizer_user_id=$1", organizer)
+      events = try await SQLSession.pool(database).listOrganizedEvents(organizer)
     } else if let participant {
-      events = try await database.query(
-        EventRecord.self,
-        "SELECT e.* FROM events e JOIN event_participants p ON e.id=p.event_id WHERE p.user_id=$1 AND p.status IN ('registered','waitlisted','attended')",
-        participant)
+      events = try await SQLSession.pool(database).listParticipatingEvents(participant)
     } else {
-      events = try await database.query(EventRecord.self, "SELECT * FROM events")
+      events = try await SQLSession.pool(database).listEvents()
     }
     guard !events.isEmpty else { return [] }
     let ids = String(decoding: try JSONCoder.encode(events.map { $0.id.uuidString }), as: UTF8.self)
-    let revisions = try await database.query(
-      EventRevisionRecord.self,
-      "SELECT DISTINCT ON (event_id) * FROM event_revisions WHERE event_id IN (SELECT value::uuid FROM jsonb_array_elements_text($1::jsonb)) ORDER BY event_id,created_at DESC,id DESC",
-      ids)
-    let rules = try await database.query(
-      EventRegionScoreRuleRecord.self,
-      "SELECT * FROM event_region_score_rules WHERE event_id IN (SELECT value::uuid FROM jsonb_array_elements_text($1::jsonb)) ORDER BY event_id,wine_region_type_id",
-      ids)
+    let revisions = try await SQLSession.pool(database).listLatestEventRevisions(ids)
+    let rules = try await SQLSession.pool(database).listEventBatchScoreRules(ids)
     let latest = Dictionary(uniqueKeysWithValues: revisions.map { ($0.eventID, $0) })
     let groupedRules = Dictionary(grouping: rules, by: \.eventID)
     var snapshots: [EventSnapshot] = []
@@ -529,7 +506,7 @@ extension BusinessService {
       let db = SQLSession.transaction(tx)
       if existingID == nil { try await db.insert(event) }
       try await db.insert(revision)
-      try await db.execute("DELETE FROM event_region_score_rules WHERE event_id=$1", event.id)
+      try await db.deleteEventRegionScoreRules(event.id)
       for rule in rules { try await db.insert(rule) }
     }
     return await makeEvent(EventSnapshot(event: event, revision: revision, regionScoreRules: rules))
@@ -540,25 +517,17 @@ extension BusinessService {
   {
     let participant = try await database.transaction { tx in
       let db = SQLSession.transaction(tx)
-      try await db.execute("SELECT id FROM events WHERE id=$1 FOR UPDATE", eventID)
+      try await db.lockEvent(eventID)
       guard let event = try await latestEventSnapshot(eventID: eventID, session: db),
         canRegisterEvent(event, userID: userID, now: Date())
       else { throw AppError(status: .notFound, code: "not_found") }
-      if let existing = try await db.query(
-        EventParticipantRecord.self,
-        "SELECT * FROM event_participants WHERE event_id=$1 AND user_id=$2", eventID, userID
-      ).first {
+      if let existing = try await db.findParticipant(eventID, userID).first {
         guard existing.status != .canceled else {
           throw AppError(status: .badRequest, code: "bad_request")
         }
         return existing
       }
-      struct Count: Decodable { let count: Int }
-      let count = try await db.query(
-        Count.self,
-        "SELECT count(*) AS count FROM event_participants WHERE event_id=$1 AND status IN ('registered','attended')",
-        eventID
-      ).first!.count
+      let count = try await db.countActiveParticipants(eventID).first!
       let status: EventParticipantRecord.Status =
         event.revision.capacity.map { count < $0 ? .registered : .waitlisted } ?? .registered
       let record = EventParticipantRecord(
@@ -573,10 +542,8 @@ extension BusinessService {
     .EventParticipant]
   {
     _ = try await requireOrganizer(eventID: eventID, userID: userID)
-    return try await database.query(
-      EventParticipantRecord.self,
-      "SELECT * FROM event_participants WHERE event_id=$1 ORDER BY created_at,id", eventID
-    ).map(Components.Schemas.EventParticipant.init)
+    return try await SQLSession.pool(database).listParticipants(eventID).map(
+      Components.Schemas.EventParticipant.init)
   }
 
   func cancelParticipation(
@@ -585,15 +552,11 @@ extension BusinessService {
     guard body.status == .canceled else { throw AppError(status: .badRequest, code: "bad_request") }
     return try await database.transaction { tx in
       let db = SQLSession.transaction(tx)
-      try await db.execute("SELECT id FROM events WHERE id=$1 FOR UPDATE", eventID)
+      try await db.lockEvent(eventID)
       guard
-        var participant = try await db.query(
-          EventParticipantRecord.self,
-          "SELECT * FROM event_participants WHERE event_id=$1 AND user_id=$2", eventID, userID
-        ).first
+        var participant = try await db.findParticipant(eventID, userID).first
       else { throw AppError(status: .notFound, code: "not_found") }
-      try await db.execute(
-        "UPDATE event_participants SET status='canceled' WHERE id=$1", participant.id)
+      try await db.cancelParticipant(participant.id)
       participant.status = .canceled
       return .init(participant)
     }
@@ -601,13 +564,8 @@ extension BusinessService {
 
   func questions(eventID: UUID, userID: UUID) async throws -> [Components.Schemas.EventQuestion] {
     _ = try await visibleEvent(eventID: eventID, userID: userID)
-    let records = try await database.query(
-      EventQuestionRecord.self,
-      "SELECT * FROM event_questions WHERE event_id=$1 ORDER BY question_number,id", eventID)
-    let revisions = try await database.query(
-      EventQuestionRevisionRecord.self,
-      "SELECT DISTINCT ON (r.event_question_id) r.* FROM event_question_revisions r JOIN event_questions q ON q.id=r.event_question_id WHERE q.event_id=$1 ORDER BY r.event_question_id,r.created_at DESC,r.id DESC",
-      eventID)
+    let records = try await SQLSession.pool(database).listEventQuestions(eventID)
+    let revisions = try await SQLSession.pool(database).listLatestQuestionRevisions(eventID)
     let latest = Dictionary(uniqueKeysWithValues: revisions.map { ($0.eventQuestionID, $0) })
     var results: [Components.Schemas.EventQuestion] = []
     for question in records {
@@ -668,11 +626,8 @@ extension BusinessService {
     else { throw AppError(status: .badRequest, code: "bad_request") }
     return try await database.transaction { tx in
       let db = SQLSession.transaction(tx)
-      try await db.execute("SELECT id FROM event_questions WHERE id=$1 FOR UPDATE", questionID)
-      let existing = try await db.query(
-        EventQuestionCorrectAnswerRecord.self,
-        "SELECT * FROM event_question_correct_answers WHERE event_question_id=$1", questionID
-      ).first
+      try await db.lockEventQuestion(questionID)
+      let existing = try await db.findQuestionCorrectAnswer(questionID).first
       guard (existing != nil) == update else {
         throw AppError(
           status: update ? .notFound : .badRequest, code: update ? "not_found" : "bad_request")
@@ -707,18 +662,11 @@ extension BusinessService {
       }
     }
     guard try await eventQuestion(questionID: questionID, eventID: eventID) != nil,
-      let answer = try await database.first(
-        EventQuestionCorrectAnswerRecord.self,
-        "SELECT * FROM event_question_correct_answers WHERE event_question_id=$1", questionID),
-      let revision = try await database.first(
-        EventQuestionCorrectAnswerRevisionRecord.self,
-        "SELECT * FROM event_question_correct_answer_revisions WHERE event_question_correct_answer_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1",
-        answer.id)
+      let answer = try await SQLSession.pool(database).findQuestionCorrectAnswer(questionID).first,
+      let revision = try await SQLSession.pool(database).findLatestCorrectAnswerRevision(answer.id)
+        .first
     else { throw AppError(status: .notFound, code: "not_found") }
-    let links = try await database.query(
-      EventQuestionCorrectAnswerVarietyRecord.self,
-      "SELECT * FROM event_question_correct_answer_revision_varieties WHERE event_question_correct_answer_revision_id=$1 ORDER BY wine_variety_id",
-      revision.id)
+    let links = try await SQLSession.pool(database).listCorrectAnswerVarieties(revision.id)
     return .init(answer: answer, revision: revision, wineVarietyIDs: links.map(\.wineVarietyID))
   }
 
@@ -735,12 +683,8 @@ extension BusinessService {
     else { throw AppError(status: .badRequest, code: "bad_request") }
     return try await database.transaction { tx in
       let db = SQLSession.transaction(tx)
-      try await db.execute("SELECT id FROM event_questions WHERE id=$1 FOR UPDATE", questionID)
-      let existing = try await db.query(
-        EventQuestionResponseRecord.self,
-        "SELECT * FROM event_question_responses WHERE event_question_id=$1 AND user_id=$2",
-        questionID, userID
-      ).first
+      try await db.lockEventQuestion(questionID)
+      let existing = try await db.findQuestionResponse(questionID, userID).first
       guard (existing != nil) == update else {
         throw AppError(
           status: update ? .notFound : .badRequest, code: update ? "not_found" : "bad_request")
@@ -773,29 +717,18 @@ extension BusinessService {
     }
     let records: [EventQuestionResponseRecord]
     if onlyMine {
-      records = try await database.query(
-        EventQuestionResponseRecord.self,
-        "SELECT * FROM event_question_responses WHERE event_question_id=$1 AND user_id=$2 ORDER BY created_at,id",
-        questionID, userID)
+      records = try await SQLSession.pool(database).listUserQuestionResponses(questionID, userID)
     } else {
       _ = try await requireOrganizer(eventID: eventID, userID: userID)
-      records = try await database.query(
-        EventQuestionResponseRecord.self,
-        "SELECT * FROM event_question_responses WHERE event_question_id=$1 ORDER BY created_at,id",
-        questionID)
+      records = try await SQLSession.pool(database).listQuestionResponses(questionID)
     }
     var results: [Components.Schemas.EventQuestionResponse] = []
     for response in records {
       guard
-        let revision = try await database.first(
-          EventQuestionResponseRevisionRecord.self,
-          "SELECT * FROM event_question_response_revisions WHERE event_question_response_id=$1 ORDER BY submitted_at DESC,id DESC LIMIT 1",
-          response.id)
+        let revision = try await SQLSession.pool(database).findLatestResponseRevision(response.id)
+          .first
       else { continue }
-      let links = try await database.query(
-        EventQuestionResponseVarietyRecord.self,
-        "SELECT * FROM event_question_response_revision_varieties WHERE event_question_response_revision_id=$1 ORDER BY wine_variety_id",
-        revision.id)
+      let links = try await SQLSession.pool(database).listResponseVarieties(revision.id)
       results.append(
         .init(response: response, revision: revision, wineVarietyIDs: links.map(\.wineVarietyID)))
     }

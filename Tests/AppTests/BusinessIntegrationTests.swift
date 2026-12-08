@@ -3,7 +3,10 @@ import Crypto
 import Foundation
 import Garuda
 import GarudaPostgres
+import GarudaRedis
 import GarudaTesting
+import InMemoryTracing
+import Logging
 import Testing
 
 @testable import App
@@ -166,7 +169,65 @@ struct BusinessIntegrationTests {
     #expect(parameters?.first?["explode"] as? Bool == false)
   }
 
-  @Test func jsonRecordInsertPreservesNegativeEpochAndRollsBackPartialWrites() throws {
+  @Test func userLookupBatchesMissesAndPreservesOrderAndDuplicates() throws {
+    let config = ConfigReader(providers: [EnvironmentVariablesProvider()])
+    let original = try makeDatabase(arguments: TestArguments(), config: config)
+    var configuration = original.configuration
+    original.close()
+    let memory = InMemoryTracer()
+    configuration.tracer = SafeDatabaseTracer(tracer: memory)
+    let database = PostgresPool(configuration, maxConnections: 1)
+    let cache = try makeCache(arguments: TestArguments(), config: config)
+    defer {
+      database.close()
+      cache.close()
+    }
+    let service = BusinessService(
+      database: database, cache: cache,
+      cloudflareImagesClient: CloudflareImagesClient(accountID: "", apiToken: ""),
+      logger: Logger(label: "user-lookup-test"))
+    let app = Application()
+    app.get("/users-batch") { () async throws -> HTTPStatus in
+      let cached = User(id: UUID())
+      let missing = User(id: UUID())
+      let malformed = User(id: UUID())
+      let nonexistent = UUID()
+      for user in [cached, missing, malformed] {
+        try await SQLSession.pool(database).insert(user)
+      }
+      try await cache.set(
+        "user:\(cached.id.uuidString)", Array(JSONEncoder().encode(cached)),
+        expireMilliseconds: 600_000)
+      try await cache.set(
+        "user:\(malformed.id.uuidString)", "{invalid", expireMilliseconds: 600_000)
+      let before = memory.finishedSpans.count
+      let result = try await service.users(ids: [
+        missing.id.uuidString, cached.id.uuidString, missing.id.uuidString.lowercased(),
+        malformed.id.uuidString, nonexistent.uuidString,
+      ])
+      #expect(
+        result.map(\.id) == [
+          missing.id.uuidString, cached.id.uuidString, missing.id.uuidString,
+          malformed.id.uuidString,
+        ])
+      #expect(memory.finishedSpans.count == before + 1)
+      let afterFetch = memory.finishedSpans.count
+      let cachedResult = try await service.users(ids: [
+        missing.id.uuidString, cached.id.uuidString, missing.id.uuidString,
+      ])
+      #expect(
+        cachedResult.map(\.id) == [
+          missing.id.uuidString, cached.id.uuidString, missing.id.uuidString,
+        ])
+      #expect(memory.finishedSpans.count == afterFetch)
+      #expect(try await service.users(ids: []).isEmpty)
+      #expect(memory.finishedSpans.count == afterFetch)
+      return .ok
+    }
+    #expect(try app.test.get("/users-batch").status == .ok)
+  }
+
+  @Test func typedRecordInsertPreservesNegativeEpochAndRollsBackPartialWrites() throws {
     let database = try makeDatabase(
       arguments: TestArguments(), config: ConfigReader(providers: [EnvironmentVariablesProvider()]))
     defer { database.close() }

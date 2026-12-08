@@ -89,6 +89,32 @@ days old.
    was published) in the action together. The Atlas workflow runs on the pull
    request and installs the new version.
 
+## SQL queries
+
+`Database/schema.sql` and named queries under `Database/queries` are the inputs
+to [sqlc](https://github.com/sqlc-dev/sqlc). Generate the Swift bindings with:
+
+```sh
+python3 scripts/generate-sql.py
+```
+
+The command downloads sqlc 1.31.1 from its official distribution, verifies the
+archive and executable SHA-256, and stores it under `.build/tools`. It supports
+macOS arm64 and Linux amd64. sqlc is MIT licensed and is only a development tool.
+The server executes the generated queries through GarudaPostgres.
+
+The repository-owned JSON process plugin in `scripts/sqlc` generates typed query
+parameters and result rows from sqlc's analysis. `result-models.json` maps those
+rows to existing domain record initializers and the enum and byte-array types
+used by the application. Missing result columns fail generation; incompatible
+Swift types fail compilation. This uses sqlc's official plugin interface because
+its built-in generators do not target Swift.
+
+Commit the SQL and generated `Sources/App/Generated/Queries.swift` together.
+Never edit the generated file. CI regenerates it and rejects differences. Keep
+transaction boundaries and row locks in the calling service. Atlas continues to
+own database schema migrations; sqlc does not migrate the database.
+
 ## OpenAPI contract
 
 Hand-owned Swift DTOs, typed Garuda routes, and explicit Swift schema metadata define the API contract. The server no longer uses Swift OpenAPI Generator. Generate the published JSON without service connections or configured secrets:

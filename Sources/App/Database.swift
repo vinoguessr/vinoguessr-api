@@ -30,94 +30,83 @@ enum SQLSession {
   case pool(PostgresPool)
   case transaction(PostgresTransaction)
 
-  func query<T: Decodable>(_ type: T.Type, _ sql: String, _ values: any PostgresBindable...)
-    async throws -> [T]
-  {
-    switch self {
-    case .pool(let db):
-      switch values.count {
-      case 0: return try await db.query(type, sql)
-      case 1: return try await db.query(type, sql, values[0])
-      case 2: return try await db.query(type, sql, values[0], values[1])
-      case 3: return try await db.query(type, sql, values[0], values[1], values[2])
-      default: throw AppError(status: .internalServerError, code: "query_parameter_count")
-      }
-    case .transaction(let db):
-      switch values.count {
-      case 0: return try await db.query(type, sql)
-      case 1: return try await db.query(type, sql, values[0])
-      case 2: return try await db.query(type, sql, values[0], values[1])
-      case 3: return try await db.query(type, sql, values[0], values[1], values[2])
-      default: throw AppError(status: .internalServerError, code: "query_parameter_count")
-      }
-    }
+  func insert(_ record: User) async throws {
+    try await insertUser(record.id)
   }
 
-  @discardableResult
-  func execute(_ sql: String, _ values: any PostgresBindable...) async throws -> Int {
-    switch self {
-    case .pool(let db):
-      switch values.count {
-      case 0: return try await db.execute(sql)
-      case 1: return try await db.execute(sql, values[0])
-      case 2: return try await db.execute(sql, values[0], values[1])
-      case 3: return try await db.execute(sql, values[0], values[1], values[2])
-      default: throw AppError(status: .internalServerError, code: "query_parameter_count")
-      }
-    case .transaction(let db):
-      switch values.count {
-      case 0: return try await db.execute(sql)
-      case 1: return try await db.execute(sql, values[0])
-      case 2: return try await db.execute(sql, values[0], values[1])
-      case 3: return try await db.execute(sql, values[0], values[1], values[2])
-      default: throw AppError(status: .internalServerError, code: "query_parameter_count")
-      }
-    }
+  func insert(_ record: UserProfileRecord) async throws {
+    try await insertUserProfileRecord(
+      record.id, record.userID, record.imageID, record.name, record.createdAt)
   }
 
-  func insert<T: DatabaseRecord>(_ record: T) async throws {
-    let encoder = JSONEncoder()
-    encoder.dateEncodingStrategy = .custom { date, encoder in
-      let micros = Int64((date.timeIntervalSince1970 * 1_000_000).rounded())
-      let seconds = micros >= 0 ? micros / 1_000_000 : (micros - 999_999) / 1_000_000
-      let fraction = micros - seconds * 1_000_000
-      let timestamp =
-        Date(timeIntervalSince1970: Double(seconds)).ISO8601Format().dropLast()
-        + "." + String(repeating: "0", count: 6 - String(fraction).count) + String(fraction) + "Z"
-      var container = encoder.singleValueContainer()
-      try container.encode(String(timestamp))
-    }
-    encoder.dataEncodingStrategy = .custom { data, encoder in
-      var container = encoder.singleValueContainer()
-      try container.encode(
-        "\\x"
-          + data.map {
-            let text = String($0, radix: 16)
-            return text.count == 1 ? "0" + text : text
-          }.joined())
-    }
-    let json = String(decoding: try encoder.encode(record), as: UTF8.self)
-    guard let object = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]
-    else {
-      throw AppError(status: .internalServerError, code: "invalid_record")
-    }
-    let names = object.keys.sorted()
-    guard !names.isEmpty,
-      names.allSatisfy({
-        $0.utf8.allSatisfy { (97...122).contains($0) || (48...57).contains($0) || $0 == 95 }
-      })
-    else {
-      throw AppError(status: .internalServerError, code: "invalid_record_columns")
-    }
-    let columns = names.map { "\"" + $0 + "\"" }.joined(separator: ",")
-    // Explicit columns leave database defaults and generated range columns owned by PostgreSQL.
-    try await execute(
-      "INSERT INTO \(T.table) (\(columns)) SELECT \(columns) FROM jsonb_populate_record(NULL::\(T.table), $1::jsonb)",
-      json)
+  func insert(_ record: EventRecord) async throws {
+    try await insertEventRecord(record.id, record.organizerUserID, record.createdAt)
   }
+
+  func insert(_ record: EventRevisionRecord) async throws {
+    try await insertEventRevisionRecord(
+      record.id, record.eventID, record.title, record.body, record.imageID, record.venueName,
+      record.venueAddressLine1, record.venueAddressLine2, record.venueLocality,
+      record.venueAdministrativeArea, record.venuePostalCode, record.venueCountryCode,
+      record.venueLatitude, record.venueLongitude, record.registrationStartsAt,
+      record.registrationEndsAt, record.startsAt, record.endsAt, record.answersPublishedAt,
+      record.capacity, record.entryFeeMinorAmount, record.entryFeeCurrencyCode,
+      record.visibility.rawValue, record.publishedAt, record.canceledAt, record.createdAt)
+  }
+
+  func insert(_ record: EventParticipantRecord) async throws {
+    try await insertEventParticipantRecord(
+      record.id, record.eventID, record.userID, record.status.rawValue, record.createdAt)
+  }
+
+  func insert(_ record: EventQuestionRecord) async throws {
+    try await insertEventQuestionRecord(
+      record.id, record.eventID, record.questionNumber, record.createdAt)
+  }
+
+  func insert(_ record: EventQuestionRevisionRecord) async throws {
+    try await insertEventQuestionRevisionRecord(
+      record.id, record.eventQuestionID, record.imageID, record.note, record.createdAt)
+  }
+
+  func insert(_ record: EventRegionScoreRuleRecord) async throws {
+    try await insertEventRegionScoreRuleRecord(
+      record.eventID, record.wineRegionTypeID, record.points, record.createdAt)
+  }
+
+  func insert(_ record: EventQuestionCorrectAnswerRecord) async throws {
+    try await insertEventQuestionCorrectAnswerRecord(
+      record.id, record.eventQuestionID, record.createdAt)
+  }
+
+  func insert(_ record: EventQuestionCorrectAnswerRevisionRecord) async throws {
+    try await insertEventQuestionCorrectAnswerRevisionRecord(
+      record.id, record.eventQuestionCorrectAnswerID, record.wineRegionID, record.vintage,
+      record.alcoholByVolume, record.createdAt)
+  }
+
+  func insert(_ record: EventQuestionCorrectAnswerVarietyRecord) async throws {
+    try await insertEventQuestionCorrectAnswerVarietyRecord(
+      record.eventQuestionCorrectAnswerRevisionID, record.wineVarietyID, record.createdAt)
+  }
+
+  func insert(_ record: EventQuestionResponseRecord) async throws {
+    try await insertEventQuestionResponseRecord(
+      record.id, record.eventQuestionID, record.userID, record.createdAt)
+  }
+
+  func insert(_ record: EventQuestionResponseRevisionRecord) async throws {
+    try await insertEventQuestionResponseRevisionRecord(
+      record.id, record.eventQuestionResponseID, record.wineRegionID, record.vintage,
+      record.alcoholByVolume, record.note, record.submittedAt)
+  }
+
+  func insert(_ record: EventQuestionResponseVarietyRecord) async throws {
+    try await insertEventQuestionResponseVarietyRecord(
+      record.eventQuestionResponseRevisionID, record.wineVarietyID, record.createdAt)
+  }
+
 }
-
-protocol DatabaseRecord: Codable, Sendable { static var table: String { get } }
 
 struct SafeDatabaseTracer: DatabaseTracer {
   var tracer: (any Tracer)? = nil
