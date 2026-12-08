@@ -99,13 +99,26 @@ python3 scripts/validate-openapi.py public/documents/openapi.json
 python3 scripts/check-api-operation-coverage.py public/documents/openapi.json
 ```
 
-Commit the generated artifact with contract changes. CI regenerates it and requires a semantic JSON match. `Migration/api-contract-baseline.json` freezes the previous 42-operation contract for migration coverage; it is not a specification source. Swagger remains at `/documents`; the specification is now at `/documents/openapi.json` instead of `/documents/openapi.yml`.
+Commit the generated artifact with contract changes. CI regenerates it and requires a semantic JSON match. `Tests/Fixtures/api-contract-baseline.json` freezes the previous 42-operation contract for migration coverage; it is not a specification source. Swagger remains at `/documents`; the specification is now at `/documents/openapi.json` instead of `/documents/openapi.yml`.
 
 Garuda 2.2.0 is pinned with its resolved dependencies. The API runs with `shards = 0`, two serving threads by default (`--threads`), and eight connections per PostgreSQL and Valkey pool (`POSTGRES_MAX_CONNECTIONS`, `VALKEY_MAX_CONNECTIONS`). Cloud Run scales instances. Security state and rate limits remain in Valkey across those instances. Atlas owns migrations and PostgreSQL remains the business source of truth.
 
 The image uses glibc and the matching official Swift runtime image. A real static-musl build of the pinned Vega dependency fails on libc imports; this image does not use the Static Linux SDK. TLS terminates at the existing edge, while production PostgreSQL and Valkey connections require verified TLS.
 
 The migration preserves existing paths, payloads, singleton JWT audiences, key material, and base64 email challenges. Rate-limit failures consistently return 429. `/me.userProfile` remains explicitly null before profile creation; the generated schema now describes that nullability. See [ADR-0007](https://github.com/vinoguessr/vinoguessr-docs/blob/main/docs/adr/0007-garuda-api.md).
+
+## Telemetry shutdown verification
+
+CI runs `python3 scripts/check-graceful-telemetry.py` with PostgreSQL, Valkey,
+and the OpenTelemetry Collector. A separate server uses a one-hour metrics
+interval, handles a real request, and receives SIGTERM before its first periodic
+export. The Collector must receive its final HTTP metrics. A second server
+verifies a clean exit with an unavailable Collector.
+
+The server drains for up to eight seconds, then gives telemetry one second for
+graceful shutdown and 500 ms for cancellation, within Cloud Run's ten-second
+shutdown window. Service Lifecycle terminates the process if an SDK ignores the
+final cancellation deadline. An unreachable Collector must not prevent shutdown.
 
 ## Run on Local
 

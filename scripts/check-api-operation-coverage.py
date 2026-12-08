@@ -47,7 +47,7 @@ def main():
     parser.add_argument("document", type=Path, help="Generated OpenAPI JSON")
     parser.add_argument(
         "--baseline", type=Path,
-        default=Path(__file__).resolve().parents[1] / "Migration/api-contract-baseline.json",
+        default=Path(__file__).resolve().parents[1] / "Tests/Fixtures/api-contract-baseline.json",
     )
     args = parser.parse_args()
     baseline = json.loads(args.baseline.read_text())
