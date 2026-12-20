@@ -6,7 +6,7 @@ let package = Package(
   platforms: [.macOS(.v27)],
   products: [.executable(name: "App", targets: ["App"])],
   dependencies: [
-    .package(url: "https://github.com/grepjava/garuda.git", exact: "2.2.0"),
+    .package(url: "https://github.com/grepjava/garuda.git", exact: "2.2.1"),
     .package(url: "https://github.com/brokenhandsio/swift-cbor.git", exact: "0.3.0"),
     .package(url: "https://github.com/apple/swift-crypto.git", from: "5.1.1"),
     .package(url: "https://github.com/apple/swift-configuration.git", from: "1.5.0"),
