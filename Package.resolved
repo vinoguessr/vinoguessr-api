@@ -1,5 +1,5 @@
 {
-  "originHash" : "c2a23de4b0eeec47821f83d712bd55a310c06cc855b024048840f53fead65585",
+  "originHash" : "431247412f9c270c3c2f7d0f104f05ed45ac9ef1b8ce08870a38de5e71fc4ca9",
   "pins" : [
     {
       "identity" : "async-http-client",
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/grepjava/garuda.git",
       "state" : {
-        "revision" : "67f4570c0eb7266146fd31db6aa1ddda272a864c",
-        "version" : "2.2.0"
+        "revision" : "42b6485df91d0ec6bc655b1445d1b119ee6ebe06",
+        "version" : "2.2.1"
       }
     },
     {
@@ -330,8 +330,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/grepjava/vega.git",
       "state" : {
-        "revision" : "8fbbddd150471e949c6b825443cdda23bc9666c8",
-        "version" : "1.1.0"
+        "revision" : "58941d8f63a475e9e5e7db55714aee5daff0b7be",
+        "version" : "1.1.1"
       }
     },
     {
@@ -339,8 +339,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/grepjava/vega-db.git",
       "state" : {
-        "revision" : "36d76f8504782530d22fb2d7b149a7112ba8a5c9",
-        "version" : "0.3.0"
+        "revision" : "bdc89bdec18102c2d15b56cdc5061680e62fde3c",
+        "version" : "0.3.1"
       }
     }
   ],
