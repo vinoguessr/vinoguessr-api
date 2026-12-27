@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM swift:6.4.3-noble AS build
+FROM swift:6.4.4-noble AS build
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     export DEBIAN_FRONTEND=noninteractive DEBCONF_NONINTERACTIVE_SEEN=true && \
@@ -20,7 +20,7 @@ RUN cp -R public /staging/public && chmod -R a-w /staging/public
 
 # Garuda/Vega 2.2.0 targets glibc Linux. Its musl build does not compile;
 # the Swift runtime image supplies the matching dynamic Swift libraries.
-FROM swift:6.4.3-noble-slim
+FROM swift:6.4.4-noble-slim
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     export DEBIAN_FRONTEND=noninteractive DEBCONF_NONINTERACTIVE_SEEN=true && \
